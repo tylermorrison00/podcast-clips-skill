@@ -238,6 +238,8 @@ class Clip:
                 if m.get(k): s.mgc[(id(m), k)] = big(m[k], {"title": 80, "sub": 58, "done_text": 76, "word": 170, "line1": 62, "line2": 70}[k],
                                                       {"title": "white", "sub": "tealtext", "done_text": "yellow", "word": "tealtext", "line1": "white", "line2": "yellow"}[k],
                                                       FI if k == "word" else None)
+            for bi, (lbl, _) in enumerate(m.get("bars", [])):
+                s.mgc[(id(m), f"bar_{bi}")] = big(lbl, 36, "white")
         s.hits = c.get("hits", []); s.capy = {"solo": 1290, "split": 960, "card": 1530, "full": 1290, **c.get("caption_y", {})}
     def prep(s, im, mode):
         if mode == "card":
@@ -310,6 +312,36 @@ class Clip:
             paste(fr, g("word"), 540, 1160, eob((d - .5) / .3))
             if g("line1") and d > m.get("line1_at", 2.2) - 0: paste(fr, g("line1"), 540, 1330, 1, min(1, (d - m.get("line1_at", 2.2)) / .25))
             if g("line2") and d > m.get("line2_at", 2.6): paste(fr, g("line2"), 540, 1440, eob((d - m.get("line2_at", 2.6)) / .3))
+        elif m["type"] == "radar":
+            cx, cy = 540, 820; ang = d * 3.2
+            for rr in (100, 200, 300): cv2.circle(fr, (cx, cy), rr, (90, 160, 180), 3, cv2.LINE_AA)
+            cv2.line(fr, (cx - 310, cy), (cx + 310, cy), (60, 100, 120), 2); cv2.line(fr, (cx, cy - 310), (cx, cy + 310), (60, 100, 120), 2)
+            pr = int((d * 240) % 300); cv2.circle(fr, (cx, cy), max(pr, 1), (0, 214, 255), 5, cv2.LINE_AA)
+            cv2.line(fr, (cx, cy), (int(cx + 300 * math.cos(ang)), int(cy + 300 * math.sin(ang))), (0, 230, 255), 8, cv2.LINE_AA)
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            if g("word"): paste(fr, g("word"), 540, 1240, eob((d - .25) / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 1400, 1, min(1, max(0, (d - .4) / .3)))
+        elif m["type"] == "pulse":
+            cx, cy = 540, 740; sc = 1 + .08 * math.sin(d * 8)
+            pts = np.int32([[cx, cy - int(190 * sc)], [cx - int(200 * sc), cy + int(150 * sc)], [cx + int(200 * sc), cy + int(150 * sc)]])
+            cv2.polylines(fr, [pts], True, (60, 80, 255), 16, cv2.LINE_AA)
+            cv2.line(fr, (cx, cy - 80), (cx, cy + 40), (255, 255, 255), 18, cv2.LINE_AA); cv2.circle(fr, (cx, cy + 95), 13, (255, 255, 255), -1, cv2.LINE_AA)
+            ep = [(x, int(1040 + (-110 if .42 < ((x / 260 - d * 1.4) % 1) < .46 else (45 if .46 <= ((x / 260 - d * 1.4) % 1) < .50 else 0)))) for x in range(80, 1001, 8)]
+            cv2.polylines(fr, [np.int32(ep)], False, (0, 214, 255), 8, cv2.LINE_AA)
+            if g("title"): paste(fr, g("title"), 540, 420, eob(d / .3))
+            if g("line1"): paste(fr, g("line1"), 540, 1240, eob((d - .2) / .3))
+            if g("line2"): paste(fr, g("line2"), 540, 1360, 1, min(1, max(0, (d - .4) / .3)))
+        elif m["type"] == "bars":
+            if g("title"): paste(fr, g("title"), 540, 440, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 560, 1, min(1, d / .35))
+            bs = m.get("bars", [["LEVEL 1", .8], ["LEVEL 2", .9], ["LEVEL 3", .95]]); nb = len(bs)
+            bw = 140; gap = 110; x0 = 540 - (nb * bw + (nb - 1) * gap) // 2; yb = 1280; mh = 520
+            cols = [(0, 214, 255), (80, 220, 120), (60, 120, 255), (200, 120, 255)]
+            for bi, (lbl, val) in enumerate(bs):
+                bx = x0 + bi * (bw + gap); p = ease((d - .2 - bi * .15) / .6); bh = int(mh * val * p)
+                cv2.rectangle(fr, (bx, yb - mh), (bx + bw, yb), (255, 255, 255), 4, cv2.LINE_AA)
+                if bh > 2: cv2.rectangle(fr, (bx + 4, yb - bh), (bx + bw - 4, yb - 4), cols[bi % len(cols)], -1)
+                if g(f"bar_{bi}"): paste(fr, g(f"bar_{bi}"), bx + bw // 2, yb + 70, 1, min(1, max(0, (d - .15 * bi) / .3)))
         return fr
     def capimg(s, words, act):
         txt = [w.upper().strip(".,?!") for _, w in words]; f = s.font; sp = 26
@@ -530,7 +562,7 @@ def mix(c):
             ft = min(3.2, (m["t1"] - m["t0"]) * .65)
             for j in range(18): add(fx, m["t0"] + .45 + j * ft / 19, pluck(mtof(72 + j % 5 * 2), .12), .05)
             add(fx, m["t0"] + .4 + ft, ding(1568), .16); add(fx, m["t0"] + .55 + ft, ding(2093), .12)
-        elif m["type"] == "check": add(fx, m["t0"] + .75, ding(1319), .14)
+        elif m["type"] in ("check", "radar", "pulse", "bars"): add(fx, m["t0"] + .35, ding(1319), .12)
     if M.get("wahwah") is not None:
         for j, (f0, d_) in enumerate(((392, .35), (370, .35), (349, .35), (330, .9))):
             t = T(d_); f = f0 * (1 - .04 * t / d_ if j == 3 else 1); ph = 2 * np.pi * np.cumsum(f) / SR

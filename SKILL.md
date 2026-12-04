@@ -79,10 +79,11 @@ folders (`C:\Users\talha\Claude\...` or `C:\Users\talha\.claude\...`).
   key words: "BARE HANDED", "THEY DIDN'T."). Never place labels, stamps, or `X` overlays in the center over faces
   (especially never use `X` over a `split` 2-person shot). Use `y: 1520` (below captions) or place overlays only over
   B-roll/empty background where no face is covered. Never put text over eyes/mouth.
-- **2-3 motion-graphics scenes on a plain animated background** (`mg`): `meter` (fills 0->100% with ticks, stars and
-  a result line; or drains 100->0% for the downfall - a callback to the earlier meter is great), `check` (ring +
-  check mark + big word + two lines). Themes navy/teal/red/purple/dark. 1.7-5 s each, placed where the speaker
-  explains an idea rather than reacting.
+- **3-4 varied motion-graphics scenes on a plain animated background** (`mg`): use **different** types across the
+  clip so it never feels repetitive: `meter` (fills 0->100% or drains 100->0%), `check` (ring + check mark + big word),
+  `radar` (sweeping radar scanner + pulsing rings), `pulse` (alert triangle + live ECG waveform), `bars` (animated
+  multi-bar chart with `bars: [["LABEL", 0.9], ...]`). Themes navy/teal/red/purple/dark. 2-4 s each, placed where
+  the speaker explains an idea (never over a censored word).
 - **Kinetic quote**: the most dramatic line full-screen, word groups slamming in on a darkened frame (`quote`).
 - **Hits** (`hits`): small shake + zoom punch + impact sound on the big moments.
 - **End**: a comment-bait question card at `y: 1520` (`"WOULD YOU HAVE STOPPED\nOR KEPT DRIVING?"`, or YES/NO).
