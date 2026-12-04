@@ -1,0 +1,53 @@
+{
+  "name": "bare_hand",
+  "video": "D:/podcast video.mp4",
+  "base": 1715,
+  "out": "C:/Users/talha/Downloads/Claude Videos/Podcast Clips/Bare Hand Chest Tube (engine).mp4",
+  "images": "images",
+  "segments": [[127.05,130.85],[9.4,10.95],[16.3,21.31],[24.94,26.48],[43.9,48.95],[52.95,56.4],
+               [70.47,79.7],[85.4,87.7],[87.98,89.9],[89.9,92.6],[92.6,93.72],[94.02,99.22],[99.96,100.65],
+               [101.7,106.23],[125.77,127.99],[128.68,133.25],[133.25,134.7],[144.4,148.8],[148.8,150.93]],
+  "shots": [{"t":0,"kind":"solo","x":3312},{"t":0.781,"kind":"solo","x":624},{"t":2.283,"kind":"solo","x":3312},
+            {"t":3.784,"kind":"solo","x":672},{"t":9.056,"kind":"split"},{"t":14.628,"kind":"solo","x":624},
+            {"t":20.3,"kind":"split"},{"t":32.312,"kind":"solo","x":624},{"t":52.833,"kind":"split"},
+            {"t":64.811,"kind":"solo","x":720},{"t":82.829,"kind":"solo","x":3312},{"t":84.331,"kind":"solo","x":864},
+            {"t":91.805,"kind":"solo","x":3312},{"t":93.807,"kind":"solo","x":720},{"t":101.815,"kind":"solo","x":3312},
+            {"t":106.32,"kind":"solo","x":960},{"t":123.303,"kind":"split"},{"t":132.813,"kind":"solo","x":3216},
+            {"t":134.315,"kind":"solo","x":600},{"t":150.831,"kind":"solo","x":2650}],
+  "words": {"fix": {"He's":"She's","Kaitlyn,":"Caitlin,","Haitlyn":"Caitlin","Haitlyn,":"Caitlin,","Caitlyn,":"Caitlin,",
+                    "Here's":"There's","Bear":"Bare","chess":"chest","grab":"grabbed","cut.":"cut"},
+            "remove": ["can@20.39"], "drop_after": 62.2, "append": [[62.25,"self."]]},
+  "keywords": ["expect","more","sterile","gloves","sword","bare","noses","ready","service","worse","champion","quick","respect","conquered","love"],
+  "hook_end": 3.8,
+  "hits": [29.65,40.5],
+  "broll": [
+    {"t0":3.80,"t1":5.33,"img":"surgeon.jpg","mode":"card","dir":1,"focus":[0.5,0.4],"zoom":[1.0,1.1]},
+    {"t0":10.33,"t1":11.87,"img":"trauma.jpg","mode":"card","dir":-1,"enter":"cut","zoom":[1.0,1.1]},
+    {"t0":11.87,"t1":13.75,"img":"package.jpg","mode":"card","enter":"cut","zoom":[1.0,1.1]},
+    {"t0":19.35,"t1":21.0,"img":"gloves.jpg","mode":"card","dir":-1,"focus":[0.55,0.6],"zoom":[1.0,1.1]},
+    {"t0":21.0,"t1":25.1,"img":"sword.jpg","mode":"card","enter":"cut","focus":[0.6,0.35],"zoom":[1.0,1.1]},
+    {"t0":37.67,"t1":40.45,"img":"surgeon_shock.jpg","mode":"card","dir":-1,"focus":[0.4,0.4],"zoom":[1.0,1.1]},
+    {"t0":45.2,"t1":48.1,"img":"facepalm.jpg","mode":"card","dir":1,"focus":[0.55,0.4],"zoom":[1.0,1.1]},
+    {"t0":59.25,"t1":60.77,"img":"trophy.jpg","mode":"card","dir":-1,"enter":"cut","focus":[0.6,0.55],"zoom":[1.0,1.1]}
+  ],
+  "mg": [
+    {"t0":5.33,"t1":10.33,"type":"meter","theme":"navy","title":"RESPECT METER","sub":"TRAUMA SURGEON","from":0,"to":1,"done_text":"WORLD = CONQUERED"},
+    {"t0":13.75,"t1":16.90,"type":"check","theme":"teal","word":"STERILE","line1":"EVERYBODY KNOWS THAT","line2":"NO BARE HANDS. EVER."},
+    {"t0":57.55,"t1":59.25,"type":"meter","theme":"red","title":"RESPECT METER","from":1,"to":0,"done_text":"CHAMPION \u2192 ZERO"}
+  ],
+  "overlays": [
+    {"t0":0,"t1":3.8,"type":"label","text":"THE MOST EMBARRASSING\nMOMENT OF HER CAREER","size":64,"bg":"red","y":960},
+    {"t0":19.45,"t1":21.0,"type":"x","text":"NO GLOVES","y":1360},
+    {"t0":25.6,"t1":29.5,"type":"label","text":"MAIN CHARACTER ENERGY","size":62,"fg":"black","bg":"yellow","anim":"slide"},
+    {"t0":29.65,"t1":31.85,"type":"stamp","text":"BARE HANDED","size":140},
+    {"t0":34.9,"t1":36.5,"type":"label","text":"READY!","size":80,"bg":"green"},
+    {"t0":40.5,"t1":42.85,"type":"stamp","text":"18 NOSES?!","size":140,"color":"yellow"},
+    {"t0":43.75,"t1":45.2,"type":"label","text":"AT YOUR SERVICE","size":70,"bg":"teal","anim":"slide"},
+    {"t0":54.95,"t1":56.35,"type":"label","text":"WORSE THAN YELLING","size":66,"fg":"black","bg":"yellow","anim":"slide"},
+    {"t0":60.6,"t1":62.9,"type":"label","text":"NURSES: WHAT'S YOUR\nMOST EMBARRASSING\nMOMENT?","size":64,"fg":"black","bg":"yellow","y":1020}
+  ],
+  "quote": {"t0":50.30,"t1":52.75,"lines":[[50.33,"I EXPECT","white",130,700],[50.99,"WAY MORE","yellow",165,880],[51.67,"OUT OF YOU.","redtext",150,1060]]},
+  "music": {"bpm":104,"sections":[[0,3.8,"suspense"],[3.8,37.6,"groove",0.9],[37.6,48.1,"groove",1.1],[48.1,54.93,"stop"],
+                                  [54.93,57.55,"groove",0.75],[59.25,63.5,"groove",0.7]],
+            "tapestop":48.1,"descend":57.75,"wahwah":59.3}
+}
