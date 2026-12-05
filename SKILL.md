@@ -22,15 +22,21 @@ folders (`C:\Users\talha\Claude\...` or `C:\Users\talha\.claude\...`).
    whisper speech model `models/ggml-base.en.bin` (142 MB, downloaded in 8 parallel parts, checksum verified),
    fonts (Windows has Segoe UI Black + Impact; elsewhere it downloads free Montserrat + Anton).
    Run it again until it prints `READY`. Tell the user sizes before big downloads if they asked to be told.
-3. Images: generate directly with the agent's built-in **image-generator (Nano Banana)** tool and save/copy into
-   `<clip folder>/images/` (no browser login needed). Google Flow (`labs.google/fx/tools/flow`, Nano Banana 0 credits)
-   is only needed if the user specifically asks for Flow.
+3. Images: always generate directly with the agent's built-in **image-generator (Nano Banana)** tool and save/copy into
+   `<clip folder>/images/`. Never ask the user to log in to Google Flow or open a browser for images.
+4. **Iterative Learning & Account Check**: Ask the user for their TikTok/Reels username (never hardcode or push any
+   user's personal username to GitHub) so you can check real view/engagement results on their profile. Whenever real
+   results show a rule or hook style isn't working, **remove/replace** the old rule in `SKILL.md` with what actually
+   works, and push the updated skill + zip to GitHub.
 
 ## 1. Find the best clip
 - `python clipkit.py transcribe "<video>"` (about 1x real time on a laptop CPU; run in background) then read
   `work/_<video>/transcript.txt` (timestamps every 20 s).
-- Pick ONE self-contained story/moment (unless the user asks for more) with: a shocking or funny line usable as a
-  cold-open hook, clear stakes, a payoff, and something people will argue about in comments. US audience, English.
+- Pick ONE self-contained **storytime, shocking mistake, or real red-flag incident** (never a casual opinion or
+  general discussion with no event/twist). Must have:
+  - A **direct, concrete confession or shocking action hook** in the first 1-3 s (e.g. *"I fed my patient."*,
+    *"She called his job instead of 911."* — never a vague philosophical line without context).
+  - Clear personal stakes, suspense, a payoff/twist, and a question people will argue about in comments. US audience, English.
 - Must be **TikTok-guideline safe**: no profanity, no gore/blood/medical-procedure images, no sexual content, no hate,
   nothing that targets a private person. Violence only as a told story, never shown.
 - **Filtered/sensitive words** (`murder`, `murdered`, `kill`, `killed`, `kidnapped`, `suicide`, `overdose`, etc., plus
