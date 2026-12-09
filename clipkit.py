@@ -12,7 +12,7 @@ See SKILL.md for the clip.json format and the full workflow.
 """
 import os, sys, re, json, math, subprocess, shutil, platform
 import numpy as np, cv2, soundfile as sf
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy.signal import butter, sosfilt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,10 +21,11 @@ W, H, FPS, SR = 1080, 1920, 30, 48000
 
 def font_paths():
     if os.path.exists(r"C:\Windows\Fonts\seguibl.ttf"):
-        return r"C:\Windows\Fonts\seguibl.ttf", r"C:\Windows\Fonts\impact.ttf"
-    fd = os.path.join(HERE, "fonts")
-    return os.path.join(fd, "Montserrat-Black.ttf"), os.path.join(fd, "Anton-Regular.ttf")
-F, FI = font_paths()
+        return (r"C:\Windows\Fonts\seguibl.ttf", r"C:\Windows\Fonts\impact.ttf",
+                r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\segoeuib.ttf", r"C:\Windows\Fonts\georgiai.ttf")
+    fd = os.path.join(HERE, "fonts"); f0 = os.path.join(fd, "Montserrat-Black.ttf")
+    return f0, os.path.join(fd, "Anton-Regular.ttf"), f0, f0, f0
+F, FI, FR, FB, FSI = font_paths()
 
 def run(a, **k): return subprocess.run(a, check=True, **k)
 def probe(v):
@@ -188,11 +189,11 @@ def stamp(t, size=130, c="redtext", rot=-7):
     d.rounded_rectangle((12, 12, im.width - 12, im.height - 12), 16, fill=(10, 10, 14, 215), outline=col(c), width=12)
     d.text((im.width / 2, im.height / 2), t, font=f, fill=col(c), anchor="mm")
     return rgba(im.rotate(rot, expand=True, resample=Image.BICUBIC))
-def big(t, size, c, fnt=None):
+def big(t, size, c, fnt=None, sw=6):
     fnt = fnt or F; f = ImageFont.truetype(fnt, size); w = f.getlength(t)
     if w > 980: f = ImageFont.truetype(fnt, int(size * 980 / w)); w = f.getlength(t)
     im = Image.new("RGBA", (int(w) + 60, int(size * 1.45))); d = ImageDraw.Draw(im)
-    d.text((im.width / 2, im.height / 2), t, font=f, fill=col(c), anchor="mm", stroke_width=6, stroke_fill=(0, 0, 0)); return rgba(im)
+    d.text((im.width / 2, im.height / 2), t, font=f, fill=col(c), anchor="mm", stroke_width=sw, stroke_fill=(0, 0, 0)); return rgba(im)
 def ease(x): x = min(max(x, 0), 1); return 1 - (1 - x) ** 3
 def eob(x): x = min(max(x, 0), 1); k = 1.9; return 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2
 def zoomed(im, z, cx, cy, dx=0, dy=0, out=(W, H)):
@@ -204,7 +205,8 @@ def rmask(n, r=46):
     for x, y in ((r, r), (n - r, r), (r, n - r), (n - r, n - r)): cv2.circle(m, (x, y), r, 1, -1, cv2.LINE_AA)
     return m[..., None]
 THEMES = {"navy": ((60, 24, 12), (130, 50, 20)), "teal": ((36, 30, 8), (70, 70, 10)), "red": ((20, 14, 40), (30, 20, 90)),
-          "purple": ((40, 12, 30), (90, 20, 70)), "dark": ((12, 12, 12), (40, 40, 40))}   # BGR top, bottom
+          "purple": ((40, 12, 30), (90, 20, 70)), "dark": ((12, 12, 12), (40, 40, 40)),
+          "light": ((248, 246, 244), (242, 244, 248)), "obsidian": ((18, 12, 10), (28, 18, 14))}   # BGR top, bottom
 
 class Clip:
     def __init__(s, c):
@@ -234,13 +236,21 @@ class Clip:
                                        [(t, big(txt, sz, cl), y) for t, txt, cl, sz, y in q["lines"]])
         s.mgs = c.get("mg", []); s.mgc = {}
         for m in s.mgs:
+            is_l = m.get("theme") == "light"; sw = 0 if is_l else 6
             for k in ("title", "sub", "done_text", "word", "line1", "line2"):
-                if m.get(k): s.mgc[(id(m), k)] = big(m[k], {"title": 80, "sub": 58, "done_text": 76, "word": 170, "line1": 62, "line2": 70}[k],
-                                                      {"title": "white", "sub": "tealtext", "done_text": "yellow", "word": "tealtext", "line1": "white", "line2": "yellow"}[k],
-                                                      FI if k == "word" else None)
+                if m.get(k):
+                    tc = {"title": [24, 26, 32] if is_l else "white", "sub": [22, 163, 74] if is_l else "tealtext",
+                          "done_text": "red" if is_l else "yellow", "word": "white" if m["type"] in ("pill_verdict", "verdict_stamp") else ("red" if is_l else "tealtext"),
+                          "line1": [24, 26, 32] if is_l else "white", "line2": [22, 163, 74] if is_l else "yellow"}[k]
+                    fnt_k = FSI if (is_l and k in ("sub", "line2")) else (FB if is_l and k in ("title", "line1") else (FI if (k == "word" and m["type"] != "pill_verdict") else None))
+                    s.mgc[(id(m), k)] = big(m[k], {"title": 78, "sub": 60, "done_text": 72, "word": 60 if m["type"] == "pill_verdict" else 150, "line1": 62, "line2": 64}[k],
+                                            tc, fnt_k, sw=sw)
             for bi, (lbl, _) in enumerate(m.get("bars", [])):
                 s.mgc[(id(m), f"bar_{bi}")] = big(lbl, 36, "white")
-        s.hits = c.get("hits", []); s.capy = {"solo": 1290, "split": 960, "card": 1530, "full": 1290, **c.get("caption_y", {})}
+            for ni, item in enumerate(m.get("nodes", []) + m.get("badges", []) + m.get("cards", []) + m.get("items", [])):
+                s.mgc[(id(m), f"n0_{ni}")] = big(item[0], 42, [24, 26, 32] if is_l else "white", FB if is_l else None, sw=sw)
+                s.mgc[(id(m), f"n1_{ni}")] = big(item[1], 36, [22, 163, 74] if is_l else "tealtext", FSI if is_l else None, sw=sw)
+        s.hits = c.get("hits", []); s.capy = {"solo": 1290, "split": 960, "card": 1530, "full": 1290, **c.get("caption_y", {})}; s.bgc = {}
     def prep(s, im, mode):
         if mode == "card":
             h, w = im.shape[:2]; m = min(h, w); sq = im[(h - m) // 2:(h - m) // 2 + m, (w - m) // 2:(w - m) // 2 + m]
@@ -274,6 +284,14 @@ class Clip:
     def mg_bg(s, t, theme):
         c1, c2 = THEMES[theme]; yy = np.linspace(0, 1, H)[:, None, None]
         fr = np.repeat((np.array(c1) * (1 - yy) + np.array(c2) * yy).astype(np.uint8), W, axis=1)
+        if theme in ("light", "obsidian"):
+            if theme not in s.bgc:
+                ov = np.zeros((H // 4, W // 4, 3), np.uint8)
+                gc = (110, 220, 140) if theme == "light" else (255, 200, 40)
+                cv2.circle(ov, (245, 40), 65, gc, -1); cv2.circle(ov, (25, 440), 70, (80, 120, 240) if theme == "light" else (80, 60, 220), -1)
+                ov = cv2.resize(cv2.GaussianBlur(ov, (0, 0), 33), (W, H), interpolation=cv2.INTER_LINEAR)
+                s.bgc[theme] = cv2.addWeighted(fr, 1.0, ov, .22 if theme == "light" else .32, 0)
+            return s.bgc[theme].copy()
         for k in range(14):
             x = int((k * 137 + t * 40 * (1 + k % 3)) % W); y = int((k * 311 - t * 60 * (1 + k % 2)) % H)
             cv2.circle(fr, (x, y), 3 + k % 4, (200, 160, 90), -1, cv2.LINE_AA)
@@ -342,11 +360,225 @@ class Clip:
                 cv2.rectangle(fr, (bx, yb - mh), (bx + bw, yb), (255, 255, 255), 4, cv2.LINE_AA)
                 if bh > 2: cv2.rectangle(fr, (bx + 4, yb - bh), (bx + bw - 4, yb - 4), cols[bi % len(cols)], -1)
                 if g(f"bar_{bi}"): paste(fr, g(f"bar_{bi}"), bx + bw // 2, yb + 70, 1, min(1, max(0, (d - .15 * bi) / .3)))
+        elif m["type"] == "timeline":
+            is_l = m.get("theme") == "light"; fg = (25, 28, 35) if is_l else (240, 244, 250); ac = (50, 60, 230)
+            if g("title"): paste(fr, g("title"), 540, 440, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 540, 1, min(1, d / .35))
+            ns = m.get("nodes", []); y0 = 760; step = 280
+            if len(ns) > 1:
+                p_line = ease(d / .7); y_end = int(y0 + step * (len(ns) - 1) * p_line)
+                cv2.line(fr, (240, y0), (240, y_end), ac, 6, cv2.LINE_AA)
+            for ni, _ in enumerate(ns):
+                ny = y0 + ni * step; p = ease((d - .15 - ni * .22) / .35)
+                if p <= 0: continue
+                cv2.circle(fr, (240, ny), int(28 * p), ac, -1, cv2.LINE_AA); cv2.circle(fr, (240, ny), int(12 * p), (255, 255, 255), -1, cv2.LINE_AA)
+                cv2.line(fr, (275, ny), (int(275 + 95 * p), ny), fg, 4, cv2.LINE_AA)
+                if g(f"n0_{ni}"): paste(fr, g(f"n0_{ni}"), 660, ny - 22, 1, min(1, p))
+                if g(f"n1_{ni}"): paste(fr, g(f"n1_{ni}"), 660, ny + 28, 1, min(1, p))
+        elif m["type"] == "call_split":
+            if g("title"): paste(fr, g("title"), 540, 430, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 530, 1, min(1, d / .35))
+            for ci, (cx, col_b, active) in enumerate(((300, (90, 95, 110), False), (780, (50, 70, 240), True))):
+                p = eob((d - .15 - ci * .2) / .35); w_, h_ = int(200 * p), int(230 * p)
+                if w_ > 10:
+                    cv2.rectangle(fr, (cx - w_, 920 - h_), (cx + w_, 920 + h_), (30, 34, 44) if not active else (24, 28, 56), -1)
+                    cv2.rectangle(fr, (cx - w_, 920 - h_), (cx + w_, 920 + h_), col_b, 6 if active else 3, cv2.LINE_AA)
+                    if not active and d > .55:
+                        xp = ease((d - .55) / .25)
+                        cv2.line(fr, (cx - 120, 820), (int(cx - 120 + 240 * xp), int(820 + 200 * xp)), (60, 60, 240), 14, cv2.LINE_AA)
+                        cv2.line(fr, (cx + 120, 820), (int(cx + 120 - 240 * xp), int(820 + 200 * xp)), (60, 60, 240), 14, cv2.LINE_AA)
+                    if g(f"n0_{ci}"): paste(fr, g(f"n0_{ci}"), cx, 880, 1, min(1, p))
+                    if g(f"n1_{ci}"): paste(fr, g(f"n1_{ci}"), cx, 980, 1, min(1, p))
+        elif m["type"] == "hex_badges":
+            is_l = m.get("theme") == "light"; fg = (55, 65, 81) if is_l else (240, 244, 250)
+            if g("title"): paste(fr, g("title"), 540, 390, eob(d / .3))
+            bs = m.get("badges", []); pos = [(300, 780, 300, 560), (780, 780, 780, 560), (540, 1140, 540, 1360)]
+            cols = [(74, 163, 22), (40, 60, 220), (190, 130, 30)]
+            for bi, _ in enumerate(bs[:3]):
+                hx, hy, lx, ly = pos[bi]; p = eob((d - .15 - bi * .25) / .35)
+                if p <= .05: continue
+                rr = int(125 * p)
+                sh_pts = np.int32([[hx + rr * math.cos(math.pi / 6 + k * math.pi / 3), hy + 14 + rr * math.sin(math.pi / 6 + k * math.pi / 3)] for k in range(6)])
+                cv2.fillPoly(fr, [sh_pts], (210, 214, 222) if is_l else (10, 12, 16), cv2.LINE_AA)
+                pts = np.int32([[hx + rr * math.cos(math.pi / 6 + k * math.pi / 3), hy + rr * math.sin(math.pi / 6 + k * math.pi / 3)] for k in range(6)])
+                cv2.fillPoly(fr, [pts], cols[bi % 3], cv2.LINE_AA)
+                cv2.line(fr, (hx, hy - (125 if ly < hy else -125)), (lx, ly + (40 if ly < hy else -40)), fg, 2, cv2.LINE_AA)
+                if g(f"n0_{bi}"): paste(fr, g(f"n0_{bi}"), lx, ly - 28, 1, min(1, p))
+                if g(f"n1_{bi}"): paste(fr, g(f"n1_{bi}"), lx, ly + 24, 1, min(1, p))
+        elif m["type"] == "pill_verdict":
+            is_l = m.get("theme") == "light"; fg = (25, 28, 35) if is_l else (240, 244, 250); ac = (74, 163, 22)
+            L = 70; k = eob(d / .35)
+            for sx_, sy_ in ((120, 420), (960, 420), (120, 1400), (960, 1400)):
+                dx = L if sx_ < 540 else -L; dy = L if sy_ < 960 else -L
+                cv2.line(fr, (sx_, sy_), (sx_ + int(dx * k), sy_), ac, 4); cv2.line(fr, (sx_, sy_), (sx_, sy_ + int(dy * k)), ac, 4)
+            if g("title"): paste(fr, g("title"), 540, 720, eob(d / .35))
+            if g("sub"): paste(fr, g("sub"), 540, 840, 1, min(1, max(0, (d - .2) / .3)))
+            if d > .35:
+                pw = int(340 * eob((d - .35) / .3)); ph = 64
+                if pw > 20:
+                    cv2.rectangle(fr, (540 - pw, 1032 - ph), (540 + pw, 1032 + ph), (210, 214, 222) if is_l else (10, 12, 16), -1)
+                    cv2.circle(fr, (540 - pw, 1032), ph, (210, 214, 222) if is_l else (10, 12, 16), -1); cv2.circle(fr, (540 + pw, 1032), ph, (210, 214, 222) if is_l else (10, 12, 16), -1)
+                    cv2.rectangle(fr, (540 - pw, 1020 - ph), (540 + pw, 1020 + ph), ac, -1)
+                    cv2.circle(fr, (540 - pw, 1020), ph, ac, -1); cv2.circle(fr, (540 + pw, 1020), ph, ac, -1)
+                if g("word"): paste(fr, g("word"), 540, 1020, eob((d - .4) / .25))
+        elif m["type"] == "conflict_nodes":
+            is_l = m.get("theme") == "light"; fg = (55, 65, 81) if is_l else (240, 244, 250); ac = (40, 60, 220)
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 500, 1, min(1, d / .35))
+            pts_n = [(280, 820), (800, 820), (540, 1180)]
+            p_l = ease((d - .2) / .5)
+            for sx_, sy_ in pts_n[:2]: cv2.line(fr, (sx_, sy_), (int(sx_ + (540 - sx_) * p_l), int(sy_ + (1180 - sy_) * p_l)), ac, 5, cv2.LINE_AA)
+            for ni, (nx, ny) in enumerate(pts_n):
+                p = eob((d - .12 * ni) / .35)
+                if p <= .05: continue
+                cv2.circle(fr, (nx, ny + 10), int(92 * p), (210, 214, 222) if is_l else (10, 12, 16), -1, cv2.LINE_AA)
+                cv2.circle(fr, (nx, ny), int(92 * p), ac if ni == 2 else (74, 163, 22), -1, cv2.LINE_AA)
+                if g(f"n0_{ni}"): paste(fr, g(f"n0_{ni}"), nx, ny, 1, min(1, p))
+                if g(f"n1_{ni}"): paste(fr, g(f"n1_{ni}"), nx, ny + 130, 1, min(1, p))
+        elif m["type"] == "hour_arc":
+            is_l = m.get("theme") == "light"; fg = (24, 26, 32) if is_l else (240, 244, 250); ac = (40, 60, 220)
+            if g("title"): paste(fr, g("title"), 540, 420, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 520, 1, min(1, d / .35))
+            p = ease(d / max(0.8, (m["t1"] - m["t0"]) * .7)); hrs = int(round(36 * p))
+            cv2.circle(fr, (540, 940), 260, (215, 220, 228) if is_l else (45, 50, 62), 18, cv2.LINE_AA)
+            cv2.ellipse(fr, (540, 940), (260, 260), -90, 0, p * 360, ac, 20, cv2.LINE_AA)
+            paste(fr, big(f"{hrs}h", 140, "black" if is_l else "white", FB if is_l else None, sw=0 if is_l else 6), 540, 940)
+            if g("line1"): paste(fr, g("line1"), 540, 1340, 1, min(1, d / .35))
+        elif m["type"] == "seal_card":
+            if g("title"): paste(fr, g("title"), 540, 430, eob(d / .3))
+            p = eob(d / .4); w_, h_ = int(320 * p), int(210 * p)
+            if w_ > 20:
+                cv2.rectangle(fr, (540 - w_, 900 - h_), (540 + w_, 900 + h_), (26, 30, 42), -1)
+                cv2.rectangle(fr, (540 - w_, 900 - h_), (540 + w_, 900 + h_), (60, 70, 240), 5, cv2.LINE_AA)
+                sh_a = ease((d - .3) / .4) * 35
+                cv2.ellipse(fr, (540 - int(sh_a), 820 - int(sh_a)), (70, 70), 180, 0, 180, (220, 225, 235), 14, cv2.LINE_AA)
+                cv2.rectangle(fr, (460, 840), (620, 970), (60, 70, 240), -1)
+            if g("line1"): paste(fr, g("line1"), 540, 1220, eob((d - .2) / .3))
+            if g("line2"): paste(fr, g("line2"), 540, 1320, 1, min(1, max(0, (d - .35) / .3)))
+        elif m["type"] == "tiktok_solve":
+            is_l = m.get("theme") == "light"; ac = (74, 163, 22)
+            if g("title"): paste(fr, g("title"), 540, 500, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 620, 1, min(1, d / .35))
+            for ri in range(3):
+                rr = int((120 + ri * 90) * eob((d - ri * .1) / .4))
+                if rr > 5: cv2.circle(fr, (540, 980), rr, ac, 4, cv2.LINE_AA)
+            if g("word"): paste(fr, g("word"), 540, 980, eob((d - .2) / .3))
+            if g("line1"): paste(fr, g("line1"), 540, 1340, 1, min(1, max(0, (d - .3) / .3)))
+        elif m["type"] == "prison_grid":
+            is_l = m.get("theme") == "light"; fg = (200, 206, 214) if is_l else (55, 62, 74)
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 500, 1, min(1, d / .35))
+            for idx in range(20):
+                r_, c_ = idx // 5, idx % 5; gx = 200 + c_ * 170; gy = 700 + r_ * 150
+                p = eob((d - idx * .03) / .25)
+                if p <= .05: continue
+                col_c = (45, 50, 230) if idx == 19 else fg
+                cv2.circle(fr, (gx, gy), int(46 * p), col_c, -1, cv2.LINE_AA)
+            if g("line1"): paste(fr, g("line1"), 540, 1360, eob((d - .4) / .3))
+        elif m["type"] == "scale_tilt":
+            is_l = m.get("theme") == "light"; fg = (24, 26, 32) if is_l else (240, 244, 250); ac = (45, 50, 230)
+            if g("title"): paste(fr, g("title"), 540, 420, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 520, 1, min(1, d / .35))
+            ang = math.radians(16 * ease(d / .6)); lx = int(260 * math.cos(ang)); ly = int(260 * math.sin(ang))
+            cv2.line(fr, (540, 720), (540, 1080), fg, 10, cv2.LINE_AA); cv2.line(fr, (420, 1080), (660, 1080), fg, 12, cv2.LINE_AA)
+            cv2.line(fr, (540 - lx, 740 - ly), (540 + lx, 740 + ly), ac, 10, cv2.LINE_AA)
+            cv2.circle(fr, (540 - lx, 840 - ly), 55, (74, 163, 22), -1, cv2.LINE_AA); cv2.circle(fr, (540 + lx, 840 + ly), 55, ac, -1, cv2.LINE_AA)
+            if g("line1"): paste(fr, g("line1"), 540, 1280, eob((d - .3) / .3))
+        elif m["type"] == "causes_list":
+            is_l = m.get("theme") == "light"; ac = (45, 50, 230)
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            its = m.get("items", []); y0 = 660
+            for ii in range(min(3, len(its))):
+                p = eob((d - ii * .22) / .35); yy = y0 + ii * 220
+                if p <= .05: continue
+                pw = int(380 * p); ph = 68
+                cv2.rectangle(fr, (540 - pw, yy + 10 - ph), (540 + pw, yy + 10 + ph), (210, 214, 222) if is_l else (12, 14, 20), -1)
+                cv2.rectangle(fr, (540 - pw, yy - ph), (540 + pw, yy + ph), ac if ii == 0 else (30, 34, 44), -1)
+                if g(f"n0_{ii}"): paste(fr, g(f"n0_{ii}"), 540, yy - 16, 1, min(1, p))
+                if g(f"n1_{ii}"): paste(fr, g(f"n1_{ii}"), 540, yy + 28, 1, min(1, p))
+        elif m["type"] == "plea_carrot":
+            if g("title"): paste(fr, g("title"), 540, 420, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 520, 1, min(1, d / .35))
+            for ci, (cx, col_b) in enumerate(((300, (55, 62, 74)), (780, (74, 163, 22)))):
+                p = eob((d - .15 - ci * .2) / .35); w_, h_ = int(190 * p), int(210 * p)
+                if w_ > 10:
+                    cv2.rectangle(fr, (cx - w_, 920 - h_), (cx + w_, 920 + h_), (26, 30, 40), -1)
+                    cv2.rectangle(fr, (cx - w_, 920 - h_), (cx + w_, 920 + h_), col_b, 6, cv2.LINE_AA)
+                    if g(f"n0_{ci}"): paste(fr, g(f"n0_{ci}"), cx, 880, 1, min(1, p))
+                    if g(f"n1_{ci}"): paste(fr, g(f"n1_{ci}"), cx, 980, 1, min(1, p))
+        elif m["type"] == "stand_spot":
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 500, 1, min(1, d / .35))
+            p = ease(d / .5); cone = np.int32([[540, 620], [540 - int(290 * p), 1240], [540 + int(290 * p), 1240]])
+            ov = fr.copy(); cv2.fillPoly(ov, [cone], (80, 210, 240)); fr = cv2.addWeighted(fr, .82, ov, .18, 0)
+            cv2.rectangle(fr, (360, 1180), (720, 1240), (35, 40, 52), -1); cv2.rectangle(fr, (360, 1180), (720, 1240), (0, 214, 255), 4)
+            if g("word"): paste(fr, g("word"), 540, 960, eob((d - .2) / .3))
+            if g("line1"): paste(fr, g("line1"), 540, 1340, 1, min(1, max(0, (d - .3) / .3)))
+        elif m["type"] == "trap_2x2":
+            ac = (45, 50, 230)
+            if g("title"): paste(fr, g("title"), 540, 400, eob(d / .3))
+            its = m.get("items", []); cs = [(310, 780), (770, 780), (310, 1140), (770, 1140)]
+            for ii in range(min(4, len(its))):
+                cx, cy = cs[ii]; p = eob((d - ii * .16) / .3)
+                if p <= .05: continue
+                w_, h_ = int(195 * p), int(145 * p)
+                cv2.rectangle(fr, (cx - w_, cy - h_), (cx + w_, cy + h_), (26, 30, 42), -1)
+                cv2.rectangle(fr, (cx - w_, cy - h_), (cx + w_, cy + h_), ac if ii % 2 == 1 else (74, 163, 22), 5)
+                if g(f"n0_{ii}"): paste(fr, g(f"n0_{ii}"), cx, cy - 28, 1, min(1, p))
+                if g(f"n1_{ii}"): paste(fr, g(f"n1_{ii}"), cx, cy + 32, 1, min(1, p))
+        elif m["type"] == "guilty_meter":
+            is_l = m.get("theme") == "light"; fg = (24, 26, 32) if is_l else (240, 244, 250)
+            if g("title"): paste(fr, g("title"), 540, 460, eob(d / .3))
+            if g("sub"): paste(fr, g("sub"), 540, 560, 1, min(1, d / .35))
+            p = ease(d / .65); x0, x1 = 160, 920; sp_x = int(x0 + (x1 - x0) * (.18 + .68 * p))
+            cv2.rectangle(fr, (x0, 860), (sp_x, 960), (74, 163, 22), -1); cv2.rectangle(fr, (sp_x, 860), (x1, 960), (45, 50, 230), -1)
+            cv2.line(fr, (sp_x, 820), (sp_x, 1000), fg, 8)
+            if g("line1"): paste(fr, g("line1"), 540, 1140, eob((d - .25) / .3))
+            if g("line2"): paste(fr, g("line2"), 540, 1250, 1, min(1, max(0, (d - .4) / .3)))
+        elif m["type"] == "verdict_stamp":
+            ac = (45, 50, 230)
+            if g("title"): paste(fr, g("title"), 540, 560, eob(d / .3))
+            p = eob((d - .2) / .35)
+            if p > .05:
+                w_, h_ = int(380 * p), int(150 * p)
+                cv2.rectangle(fr, (540 - w_, 920 - h_), (540 + w_, 920 + h_), ac, -1)
+                if g("word"): paste(fr, g("word"), 540, 920, min(1, p))
+            if g("line1"): paste(fr, g("line1"), 540, 1220, 1, min(1, max(0, (d - .35) / .3)))
+        if m.get("theme") in ("light", "obsidian"):
+            dur_m = max(0.5, m["t1"] - m["t0"]); cam_p = ease(d / dur_m)
+            fr = zoomed(fr, 1.0 + .06 * cam_p, .50 + .015 * math.sin(cam_p * math.pi), .50 - .01 * cam_p)
         return fr
-    def capimg(s, words, act):
+    def capimg(s, words, act, gi=0):
         txt = [w.upper().strip(".,?!") for _, w in words]; f = s.font; sp = 26
+        if s.c.get("caption_style") == "glow":
+            txt_c = [w.strip(".,?!").capitalize() if w.strip(".,?!").islower() else w.strip(".,?!") for _, w in words]
+            fg = ImageFont.truetype(FB, 90); ws = [fg.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            if tot > 930: fg = ImageFont.truetype(FB, int(90 * 930 / tot)); ws = [fg.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            im = Image.new("RGBA", (1060, 220), (0, 0, 0, 0)); glow = Image.new("RGBA", (1060, 220), (0, 0, 0, 0))
+            dg = ImageDraw.Draw(glow); x = (1060 - tot) / 2
+            for j, w in enumerate(txt_c):
+                c_ = (255, 60, 60) if (j == act and w.lower() in s.KEY) else ((255, 214, 0) if j == act else (255, 255, 255))
+                dg.text((x, 110), w, font=fg, fill=c_ + (170,), anchor="lm", stroke_width=6, stroke_fill=c_ + (120,)); x += ws[j] + sp
+            im = Image.alpha_composite(im, glow.filter(ImageFilter.GaussianBlur(14)))
+            d = ImageDraw.Draw(im); x = (1060 - tot) / 2
+            for j, w in enumerate(txt_c):
+                c_ = (255, 60, 60) if (j == act and w.lower() in s.KEY) else ((255, 214, 0) if j == act else (255, 255, 255))
+                d.text((x, 110), w, font=fg, fill=c_, anchor="lm", stroke_width=4, stroke_fill=(0, 0, 0, 200)); x += ws[j] + sp
+            return rgba(im)
         ws = [f.getlength(x) for x in txt]; tot = sum(ws) + sp * (len(ws) - 1)
         if tot > 930: f = ImageFont.truetype(F, int(92 * 930 / tot)); ws = [f.getlength(x) for x in txt]; tot = sum(ws) + sp * (len(ws) - 1)
+        if s.c.get("caption_style") == "glow":
+            im = Image.new("RGBA", (1060, 220), (0, 0, 0, 0)); glow = Image.new("RGBA", (1060, 220), (0, 0, 0, 0))
+            dg = ImageDraw.Draw(glow); x = (1060 - tot) / 2; neons = [(0, 230, 255), (55, 255, 135), (255, 214, 0), (255, 65, 100)]
+            for j, w in enumerate(txt):
+                c_ = neons[hash(w) % len(neons)] if (j == act and w.lower() in s.KEY) else ((0, 230, 255) if j == act else (255, 255, 255))
+                dg.text((x, 110), w, font=f, fill=c_ + (220,), anchor="lm", stroke_width=6, stroke_fill=c_ + (160,)); x += ws[j] + sp
+            glow = glow.filter(ImageFilter.GaussianBlur(14)); im = Image.alpha_composite(im, glow)
+            d = ImageDraw.Draw(im); x = (1060 - tot) / 2
+            for j, w in enumerate(txt):
+                c_ = neons[hash(w) % len(neons)] if (j == act and w.lower() in s.KEY) else ((0, 230, 255) if j == act else (255, 255, 255))
+                d.text((x, 110), w, font=f, fill=c_, anchor="lm", stroke_width=3, stroke_fill=(0, 0, 0, 180)); x += ws[j] + sp
+            return rgba(im)
         im = Image.new("RGBA", (1060, 190)); d = ImageDraw.Draw(im); x = (1060 - tot) / 2
         for j, w in enumerate(txt):
             c_ = (255, 255, 255)
@@ -369,7 +601,7 @@ class Clip:
             fr = np.vstack(out); cv2.rectangle(fr, (0, 955), (W, 965), (0, 214, 255), -1); lay = "split"
         else:
             si = max(j for j, x in enumerate(c["_segt"]) if x <= t + 1e-3); p = t - c["_segt"][si]
-            z = (1.10 if si % 2 == 0 else 1.0) + .016 * p
+            z = (1.04 if si % 2 == 0 else 1.0) + .016 * p
             for h in s.hits:
                 if 0 <= t - h < .8: z += .1 * (1 - (t - h) / .8)
             fr = zoomed(src, z, .52, .36, sx, sy); lay = "solo"
@@ -395,7 +627,7 @@ class Clip:
             for gi, (t0, t1, g) in enumerate(s.groups):
                 if t0 <= t < t1:
                     act = max(j for j, (tw, _) in enumerate(g) if tw <= t + 1e-3)
-                    if (gi, act) not in s.cache: s.cache[(gi, act)] = s.capimg(g, act)
+                    if (gi, act) not in s.cache: s.cache[(gi, act)] = s.capimg(g, act, gi)
                     cy = s.capy[lay]
                     if lay == "split" and t < c.get("hook_end", 0): cy = s.capy.get("split_hook", 1180)
                     paste(fr, s.cache[(gi, act)], 540, cy, 1 + .13 * (1 - ease((t - g[act][0]) / .12)))
@@ -562,7 +794,7 @@ def mix(c):
             ft = min(3.2, (m["t1"] - m["t0"]) * .65)
             for j in range(18): add(fx, m["t0"] + .45 + j * ft / 19, pluck(mtof(72 + j % 5 * 2), .12), .05)
             add(fx, m["t0"] + .4 + ft, ding(1568), .16); add(fx, m["t0"] + .55 + ft, ding(2093), .12)
-        elif m["type"] in ("check", "radar", "pulse", "bars"): add(fx, m["t0"] + .35, ding(1319), .12)
+        elif m["type"] in ("check", "radar", "pulse", "bars", "timeline", "call_split", "hex_badges", "pill_verdict", "conflict_nodes", "hour_arc", "seal_card", "tiktok_solve", "prison_grid", "scale_tilt", "causes_list", "plea_carrot", "stand_spot", "trap_2x2", "guilty_meter", "verdict_stamp"): add(fx, m["t0"] + .35, ding(1319), .12)
     if M.get("wahwah") is not None:
         for j, (f0, d_) in enumerate(((392, .35), (370, .35), (349, .35), (330, .9))):
             t = T(d_); f = f0 * (1 - .04 * t / d_ if j == 3 else 1); ph = 2 * np.pi * np.cumsum(f) / SR

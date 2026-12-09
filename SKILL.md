@@ -75,6 +75,9 @@ folders (`C:\Users\talha\Claude\...` or `C:\Users\talha\.claude\...`).
     background, slow zoom, enters with `"slide"` (gets a subtle whoosh), `"pop"`, or `"cut"` when it follows another scene directly.
   About half and half; use full screen for big emotional moments, cards for objects/details.
 - Save/copy all images into `<clip folder>/images/` with clean filenames (`foggy_road.jpg`, etc.).
+- **NEVER reuse a B-roll image**: never use the same image twice in the same video, and never reuse an image from
+  another video. Every B-roll slot in every video must have its own unique image (if image quota runs out, wait or tell
+  the user instead of reusing old images).
 
 ## 5. Design (what made the approved clips look premium)
 - **Hook (0-3.8 s)**: cold-open line + a 2-line red title label (e.g. "THE MOST EMBARRASSING\nMOMENT OF HER CAREER").
