@@ -21,7 +21,7 @@ user's personal TikTok/Instagram username to GitHub.
    whisper speech model `models/ggml-base.en.bin` (142 MB, downloaded in 8 parallel parts, checksum verified),
    fonts (Windows has Segoe UI Black + Impact; elsewhere it downloads free Montserrat + Anton).
    Run it again until it prints `READY`. Tell the user sizes before big downloads if they asked to be told.
-3. Choose the style in section 5 before planning images. Apply the global capability check in section 4 to every agent. For Kinetic, check the font paths with `python -c "import kinetic; print(kinetic.resolve_fonts({}))"`. The five portable faces ship with the skill.
+3. Choose the style in section 5 before planning images. Clean Podcast is the default (`style: "clean-podcast"`, `caption_style: "er_clean"`). Apply the global capability check in section 4 to every agent. Check Clean fonts with `python -c "import clipkit; print(clipkit.resolve_clean_fonts({}))"` and Kinetic fonts with `python -c "import kinetic; print(kinetic.resolve_fonts({}))"`. Both styles bundle portable SIL OFL fonts under `styles/<style>/fonts/`.
 4. **Iterative Learning & Account Check**: Ask the user for their TikTok/Reels username (never hardcode or push any
    user's personal username to GitHub) so you can check real view/engagement results on their profile. Whenever real
    results show a rule or hook style isn't working, **remove/replace** the old rule in `SKILL.md` with what actually
@@ -82,7 +82,7 @@ user's personal TikTok/Instagram username to GitHub.
 
 ## 5. Editing Styles Collection (`styles/`) & Sound Effects
 - **Styles Collection (`styles/`):** All editing styles live in `styles/`. Unless the user picks another style, always use the default:
-  - **Clean Podcast Style** ([`styles/clean-podcast-style.md`](styles/clean-podcast-style.md)) — Default style (`caption_style: "er_clean"`, `words_per_caption: 3`, `mg: []`, `"enter": "cut"`, `"hits": []`, clean hook/outro banners, 6–8 unique 9:16 + 1:1 B-roll images, `sfx/` cues).
+  - **Clean Podcast Style** ([full collection guide](styles/clean-podcast-style.md), [example JSON](styles/clean-podcast-style/example.json)) — **Default style** (`style: "clean-podcast"`, `caption_style: "er_clean"`, `words_per_caption: 3`, `mg: []`, `"enter": "cut"`, `"hits": []`, red/yellow hook & outro banners, 6–8 unique 9:16 + 1:1 B-roll images, `sfx/` cues). Optional `"clean_font_dir"` overrides Windows/Montserrat fonts.
   - **Kinetic Podcast Style** ([full collection guide](styles/kinetic-podcast-style.md), [example JSON](styles/kinetic-podcast-style/example.json)) — Select for “Kinetic Podcast”, “Style 2” or the Clip 11 look. Set `style: "kinetic-podcast"` and `caption_style: "kinetic"`. The earlier `style2` caption key also works.
 - **Adding New Styles:** When the user brings a new social-media editing style, replicate its look/pacing in `clipkit.py` + `clip.json`, save its spec as `styles/<style-name>.md`, list it here, and push to GitHub.
 - **No Motion-Graphics Cards (`mg`) in Clean Podcast Style**: Keep `mg: []`! Viewers drop off on infographic slides.
@@ -127,6 +127,7 @@ user's personal TikTok/Instagram username to GitHub.
 | words | fix {"wrong":"right"}, remove ["word@time"], drop_after, append [[time,"word"]] (all output times) |
 | style, caption_style | clean-podcast / er_clean by default, kinetic-podcast / kinetic for Style 2 |
 | titles, motion, kinetic_font_dir | timed Kinetic line groups, partial curve and layout overrides, optional local font directory |
+| clean_font_dir | optional local font directory for Clean Podcast Style (Segoe UI or Montserrat Black/Bold) |
 | whips, light | Kinetic output times in seconds for whole-frame transitions and flashes |
 | keywords, hook_end, hits, caption_y | red caption words, hook end time, impact times, caption height overrides |
 | broll | {t0,t1,img,mode full/card,enter cut,zoom [a,b],focus [x,y]} |

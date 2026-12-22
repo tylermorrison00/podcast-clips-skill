@@ -177,8 +177,8 @@ def paste(fr, im, cx, cy, sc=1.0, op=1.0):
     if x1 <= x0 or y1 <= y0: return
     r = fr[y0:y1, x0:x1]; aa = a[y0 - y:y1 - y, x0 - x:x1 - x] * op
     r[:] = (r * (1 - aa) + c_[y0 - y:y1 - y, x0 - x:x1 - x] * aa).astype(np.uint8)
-def label(t, size=70, fg="white", bg="red", pad=34):
-    f = ImageFont.truetype(F, size); ls = t.split("\n"); w = max(f.getlength(l) for l in ls); lh = int(size * 1.18)
+def label(t, size=70, fg="white", bg="red", pad=34, fnt=None):
+    f = ImageFont.truetype(fnt or F, size); ls = t.split("\n"); w = max(f.getlength(l) for l in ls); lh = int(size * 1.18)
     im = Image.new("RGBA", (int(w + pad * 2) + 16, lh * len(ls) + pad + 16)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((8, 8, im.width - 8, im.height - 8), 22, fill=col(bg) + (255,))
     for i, l in enumerate(ls): d.text((im.width / 2, 8 + pad / 2 + lh * (i + .5) - size * .06), l, font=f, fill=col(fg), anchor="mm")
@@ -213,10 +213,36 @@ def is_kinetic(c):
         "caption_style" not in c and c.get("style") == "kinetic-podcast"
     )
 
+def is_clean_podcast(c):
+    return not is_kinetic(c) and (
+        c.get("caption_style") == "er_clean"
+        or ("caption_style" not in c and c.get("style", "clean-podcast") in ("clean-podcast", "clean"))
+    )
+
+def resolve_clean_fonts(c):
+    override = c.get("clean_font_dir")
+    if override:
+        pairs = [("seguibl.ttf", "segoeuib.ttf"), ("Montserrat-Black.ttf", "Montserrat-Bold.ttf")]
+        for b_name, bd_name in pairs:
+            bp, bdp = os.path.join(override, b_name), os.path.join(override, bd_name)
+            if os.path.exists(bp) and os.path.exists(bdp):
+                return {"black": bp, "bold": bdp}
+        raise FileNotFoundError(f"Missing Clean Podcast fonts in clean_font_dir: {override}")
+    wb, wbd = r"C:\Windows\Fonts\seguibl.ttf", r"C:\Windows\Fonts\segoeuib.ttf"
+    if os.path.exists(wb) and os.path.exists(wbd):
+        return {"black": wb, "bold": wbd}
+    cf = os.path.join(HERE, "styles", "clean-podcast-style", "fonts")
+    mb, mbd = os.path.join(cf, "Montserrat-Black.ttf"), os.path.join(cf, "Montserrat-Bold.ttf")
+    if os.path.exists(mb) and os.path.exists(mbd):
+        return {"black": mb, "bold": mbd}
+    return {"black": F, "bold": FB}
+
 class Clip:
     def __init__(s, c):
         s.c = c; s.d = c["_dir"]
         s.kinetic = is_kinetic(c)
+        s.clean_podcast = is_clean_podcast(c)
+        s.clean_fonts = resolve_clean_fonts(c) if s.clean_podcast else {"black": F, "bold": FB}
         if s.kinetic:
             import kinetic
             s.titles, s.kinetic_fonts = kinetic.prepare(c, censor_set(c), mask_word)
@@ -224,7 +250,7 @@ class Clip:
         yy, xx = np.mgrid[0:H, 0:W]; r = np.sqrt(((xx - W / 2) / (W * .75)) ** 2 + ((yy - H / 2) / (H * .68)) ** 2)
         v = np.clip(1.06 - (.16 if s.kinetic else .42) * np.clip(r - .35, 0, 1) ** 1.4 * 1.6, .45, 1); s.vig = cv2.merge([(v * 255).astype(np.uint8)] * 3)
         s.words = get_words(c); s.KEY = set(k.lower() for k in c.get("keywords", []))
-        s.groups = []; g = []; max_w = c.get("words_per_caption", 3 if c.get("caption_style") == "er_clean" else 1)
+        s.groups = []; g = []; max_w = c.get("words_per_caption", 3 if (s.clean_podcast or c.get("caption_style") == "er_clean") else 1)
         for i, (t, w) in enumerate(s.words):
             g.append((t, w)); nt = s.words[i + 1][0] if i + 1 < len(s.words) else 99
             if len(g) == max_w or w[-1] in ".,?!" or nt - t > 1.0 or sum(len(x[1]) for x in g) > (18 if max_w > 1 else 15):
@@ -237,7 +263,7 @@ class Clip:
         s.ov = []
         for o in c.get("overlays", []):
             t = o["type"]; im = None
-            if t == "label": im = label(o["text"], o.get("size", 70), o.get("fg", "white"), o.get("bg", "red"))
+            if t == "label": im = label(o["text"], o.get("size", 70), o.get("fg", "white"), o.get("bg", "red"), fnt=s.clean_fonts["black"])
             elif t == "stamp": im = stamp(o["text"], o.get("size", 130), o.get("color", "redtext"), o.get("rot", -7))
             elif t == "x": im = big(o.get("text", "NO"), 140, "white", FI)
             s.ov.append((o, im))
@@ -560,10 +586,10 @@ class Clip:
         return fr
     def capimg(s, words, act, gi=0):
         txt = [w.upper().strip(".,?!") for _, w in words]; f = s.font; sp = 26
-        if s.c.get("caption_style") == "er_clean":
+        if s.clean_podcast or s.c.get("caption_style") == "er_clean":
             txt_c = [w.strip(".,?!") for _, w in words]
-            fb = ImageFont.truetype(FB, 76); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
-            if tot > 920: fb = ImageFont.truetype(FB, int(76 * 920 / tot)); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            fb = ImageFont.truetype(s.clean_fonts["bold"], 76); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            if tot > 920: fb = ImageFont.truetype(s.clean_fonts["bold"], int(76 * 920 / tot)); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
             im = Image.new("RGBA", (1060, 190), (0, 0, 0, 0)); d = ImageDraw.Draw(im); x = (1060 - tot) / 2
             for j, w in enumerate(txt_c):
                 c_ = (255, 65, 65) if (j == act and w.lower() in s.KEY) else ((255, 214, 0) if j == act else (255, 255, 255))
