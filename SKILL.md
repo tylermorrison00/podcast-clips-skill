@@ -75,8 +75,11 @@ user's personal TikTok/Instagram username to GitHub.
 - Save/copy all images into `<clip folder>/images/` with clean filenames (`foggy_road.jpg`, etc.).
 - **NEVER reuse a B-roll image**: never use the same image twice in the same video, and never reuse an image from another video.
 
-## 5. Design, Sound Effects & Music
-- **NO Motion-Graphics Cards (`mg`)**: Keep `mg: []`! Viewers drop off on infographic slides.
+## 5. Editing Styles Collection (`styles/`) & Sound Effects
+- **Styles Collection (`styles/`):** All editing styles live in `styles/`. Unless the user picks another style, always use the default:
+  - **Clean Podcast Style** ([`styles/clean-podcast-style.md`](styles/clean-podcast-style.md)) — Default style (`caption_style: "er_clean"`, `words_per_caption: 3`, `mg: []`, `"enter": "cut"`, `"hits": []`, clean hook/outro banners, 6–8 unique 9:16 + 1:1 B-roll images, `sfx/` cues).
+- **Adding New Styles:** When the user brings a new social-media editing style, replicate its look/pacing in `clipkit.py` + `clip.json`, save its spec as `styles/<style-name>.md`, list it here, and push to GitHub.
+- **No Motion-Graphics Cards (`mg`) in Clean Podcast Style**: Keep `mg: []`! Viewers drop off on infographic slides.
 - **Format = Podcast Speakers + Realistic B-Roll + Clean Captions**:
   - **Hook (0-3.5 s)**: direct shocking action/story hook + a 2-line red hook label at `y: 1520` (or `y: 1680` on `split`), never in center or over faces.
   - **Captions (`"caption_style": "er_clean"`, `"words_per_caption": 3`)**: clean 2-4 word **sentence-case** bold sans captions (`white` with `yellow` active word highlight, thin black stroke, NO box). Positions: solo 1290, split 960, card 1530.

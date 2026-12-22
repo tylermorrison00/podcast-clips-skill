@@ -214,10 +214,10 @@ class Clip:
         yy, xx = np.mgrid[0:H, 0:W]; r = np.sqrt(((xx - W / 2) / (W * .75)) ** 2 + ((yy - H / 2) / (H * .68)) ** 2)
         v = np.clip(1.06 - .42 * np.clip(r - .35, 0, 1) ** 1.4 * 1.6, .45, 1); s.vig = cv2.merge([(v * 255).astype(np.uint8)] * 3)
         s.words = get_words(c); s.KEY = set(k.lower() for k in c.get("keywords", []))
-        s.groups = []; g = []; max_w = c.get("words_per_caption", 1)
+        s.groups = []; g = []; max_w = c.get("words_per_caption", 3 if c.get("caption_style") == "er_clean" else 1)
         for i, (t, w) in enumerate(s.words):
             g.append((t, w)); nt = s.words[i + 1][0] if i + 1 < len(s.words) else 99
-            if len(g) == max_w or w[-1] in ".,?!" or nt - t > 1.0 or sum(len(x[1]) for x in g) > 15:
+            if len(g) == max_w or w[-1] in ".,?!" or nt - t > 1.0 or sum(len(x[1]) for x in g) > (18 if max_w > 1 else 15):
                 s.groups.append((g[0][0], min(nt, t + 1.1), g)); g = []
         s.font = ImageFont.truetype(F, 92); s.cache = {}
         s.br = c.get("broll", []); s.img = {}
@@ -550,6 +550,16 @@ class Clip:
         return fr
     def capimg(s, words, act, gi=0):
         txt = [w.upper().strip(".,?!") for _, w in words]; f = s.font; sp = 26
+        if s.c.get("caption_style") == "er_clean":
+            txt_c = [w.strip(".,?!") for _, w in words]
+            fb = ImageFont.truetype(FB, 76); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            if tot > 920: fb = ImageFont.truetype(FB, int(76 * 920 / tot)); ws = [fb.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
+            im = Image.new("RGBA", (1060, 190), (0, 0, 0, 0)); d = ImageDraw.Draw(im); x = (1060 - tot) / 2
+            for j, w in enumerate(txt_c):
+                c_ = (255, 65, 65) if (j == act and w.lower() in s.KEY) else ((255, 214, 0) if j == act else (255, 255, 255))
+                d.text((x + 3, 98), w, font=fb, fill=(0, 0, 0, 140), anchor="lm", stroke_width=8, stroke_fill=(0, 0, 0, 140))
+                d.text((x, 95), w, font=fb, fill=c_, anchor="lm", stroke_width=5, stroke_fill=(0, 0, 0)); x += ws[j] + sp
+            return rgba(im)
         if s.c.get("caption_style") == "glow":
             txt_c = [w.strip(".,?!").capitalize() if w.strip(".,?!").islower() else w.strip(".,?!") for _, w in words]
             fg = ImageFont.truetype(FB, 90); ws = [fg.getlength(x) for x in txt_c]; tot = sum(ws) + sp * (len(ws) - 1)
@@ -769,36 +779,80 @@ def mix(c):
         t1 = M["tapestop"]; t0 = t1 - .7; sg = mus[int(t0 * SR):int(t1 * SR)].copy(); idx = np.cumsum(np.linspace(1, .15, len(sg)))
         idx = idx[idx < len(sg)].astype(int); ts = sg[idx] * np.linspace(1, 0, len(idx)); mus[int(t0 * SR):int(t1 * SR)] = 0; add(mus, t0, ts, 1)
     if M.get("descend") is not None:
-        for j, m in enumerate([77, 74, 70, 67, 62, 58]): add(mus, M["descend"] + j * .22, marimba(mtof(m)), .20)
-    # ---- SFX, derived from what is on screen (whoosh ONLY when something visibly slides/whips in)
+        desc_t = M["descend"]
+    else:
+        desc_t = None
+    # ---- SFX, loaded from sfx/ WAVs when present (fallback to synthesized SFX)
+    sfx_dir = c.get("sfx_dir") or os.path.join(HERE, "sfx")
+    def load_sfx(fname, fallback=None):
+        p = os.path.join(sfx_dir, fname)
+        if os.path.exists(p):
+            w, sr = sf.read(p)
+            if w.ndim > 1: w = w.mean(axis=1)
+            if sr != SR:
+                xi = np.linspace(0, len(w) - 1, int(len(w) * SR / sr))
+                w = np.interp(xi, np.arange(len(w)), w)
+            pk = np.max(np.abs(w))
+            return w / pk if pk > 1e-6 else w
+        return fallback
     t2 = T(.40); env = np.sin(np.pi * t2 / .40) ** 2; nz = rng.normal(size=len(t2))
     whoosh = bp(nz, 400, 2000) * env * (1 - t2 / .4) + bp(nz, 1500, 7000) * env * (t2 / .4)
-    t3 = T(.07); pop = np.sin(2 * np.pi * (450 + 2400 * t3) * t3) * np.exp(-t3 * 45)
-    t4 = T(.9); hit = np.sin(2*np.pi*(45*t4 + 50*(1-np.exp(-t4*18))/18)) * np.exp(-t4*5) + bp(rng.normal(size=len(t4)), 200, 3500) * np.exp(-t4*28) * .6
+    t3 = T(.07); pop = load_sfx("02_pop__text_label_appears.wav", np.sin(2 * np.pi * (450 + 2400 * t3) * t3) * np.exp(-t3 * 45))
+    t4 = T(.9); hit = load_sfx("03_impact_hit__stamp_or_shock_moment.wav", np.sin(2*np.pi*(45*t4 + 50*(1-np.exp(-t4*18))/18)) * np.exp(-t4*5) + bp(rng.normal(size=len(t4)), 200, 3500) * np.exp(-t4*28) * .6)
+    punch = load_sfx("04_short_punch__image_punch_in_or_quote_line.wav", hit[:int(.3 * SR)] * np.linspace(1, 0, int(.3 * SR)))
     def ding(f): t = T(1.2); return (np.sin(2*np.pi*f*t) + .4*np.sin(2*np.pi*2.76*f*t)*np.exp(-t*6)) * np.exp(-t*3)
-    tb = T(.45); buzz = lp(np.sign(np.sin(2 * np.pi * 110 * tb)) * np.exp(-tb * 3), 2500)
+    ding_wav = load_sfx("06_ding__checkmark_correct_answer.wav", ding(1319))
+    tb = T(.45); buzz = load_sfx("05_wrong_buzz__red_X_mark.wav", lp(np.sign(np.sin(2 * np.pi * 110 * tb)) * np.exp(-tb * 3), 2500))
+    wah_wav = load_sfx("08_wah_wah__fail_or_funny_letdown.wav")
+    hb_wav = load_sfx("09_heartbeat__tense_serious_moment.wav")
+    desc_wav = load_sfx("10_descend_notes__things_go_downhill.wav")
+    bleep_wav = load_sfx("11_bleep__censor_bad_word.wav")
+    if desc_t is not None:
+        if desc_wav is not None: add(fx, desc_t, desc_wav, .20)
+        else:
+            for j, m in enumerate([77, 74, 70, 67, 62, 58]): add(mus, desc_t + j * .22, marimba(mtof(m)), .20)
     prev_end = [m["t1"] for m in c.get("mg", [])]
     for bb in c.get("broll", []):
         en = bb.get("enter", "slide" if bb.get("mode") == "card" else "whip")
         if en in ("slide", "whip"): add(fx, bb["t0"] - .12, whoosh, .05)
-        elif en == "punch": add(fx, bb["t0"], hit[:int(.3 * SR)] * np.linspace(1, 0, int(.3 * SR)), .2)
+        elif en == "punch": add(fx, bb["t0"], punch, .20)
     for o in c.get("overlays", []):
         if o["type"] == "label": add(fx, o["t0"], pop, .20)
         elif o["type"] == "stamp": add(fx, o["t0"], hit, .30)
         elif o["type"] == "x": add(fx, o["t0"] + .1, buzz, .10)
     for h in c.get("hits", []): add(fx, h, hit, .30)
     if c.get("quote"):
-        for t0, *_ in c["quote"]["lines"]: add(fx, t0, hit[:int(.3 * SR)] * np.linspace(1, 0, int(.3 * SR)), .22)
+        for t0, *_ in c["quote"]["lines"]: add(fx, t0, punch, .22)
     for m in c.get("mg", []):
         if m["type"] == "meter" and m.get("from", 0) < m.get("to", 1):
             ft = min(3.2, (m["t1"] - m["t0"]) * .65)
             for j in range(18): add(fx, m["t0"] + .45 + j * ft / 19, pluck(mtof(72 + j % 5 * 2), .12), .05)
             add(fx, m["t0"] + .4 + ft, ding(1568), .16); add(fx, m["t0"] + .55 + ft, ding(2093), .12)
-        elif m["type"] in ("check", "radar", "pulse", "bars", "timeline", "call_split", "hex_badges", "pill_verdict", "conflict_nodes", "hour_arc", "seal_card", "tiktok_solve", "prison_grid", "scale_tilt", "causes_list", "plea_carrot", "stand_spot", "trap_2x2", "guilty_meter", "verdict_stamp"): add(fx, m["t0"] + .35, ding(1319), .12)
+        elif m["type"] in ("check", "radar", "pulse", "bars", "timeline", "call_split", "hex_badges", "pill_verdict", "conflict_nodes", "hour_arc", "seal_card", "tiktok_solve", "prison_grid", "scale_tilt", "causes_list", "plea_carrot", "stand_spot", "trap_2x2", "guilty_meter", "verdict_stamp"): add(fx, m["t0"] + .35, ding_wav, .14)
     if M.get("wahwah") is not None:
-        for j, (f0, d_) in enumerate(((392, .35), (370, .35), (349, .35), (330, .9))):
-            t = T(d_); f = f0 * (1 - .04 * t / d_ if j == 3 else 1); ph = 2 * np.pi * np.cumsum(f) / SR
-            add(fx, M["wahwah"] + j * .36, lp(np.sign(np.sin(ph)) * .5 + np.sin(ph), 1500) * np.minimum(1, t * 30) * np.minimum(1, (d_ - t) * 8) * (1 + .15 * np.sin(2 * np.pi * 6 * t)), .07)
+        if wah_wav is not None: add(fx, M["wahwah"], wah_wav, .07)
+        else:
+            for j, (f0, d_) in enumerate(((392, .35), (370, .35), (349, .35), (330, .9))):
+                t = T(d_); f = f0 * (1 - .04 * t / d_ if j == 3 else 1); ph = 2 * np.pi * np.cumsum(f) / SR
+                add(fx, M["wahwah"] + j * .36, lp(np.sign(np.sin(ph)) * .5 + np.sin(ph), 1500) * np.minimum(1, t * 30) * np.minimum(1, (d_ - t) * 8) * (1 + .15 * np.sin(2 * np.pi * 6 * t)), .07)
+    SX = c.get("sfx", {})
+    for t_ in SX.get("pops", []): add(fx, t_, pop, .20)
+    for t_ in SX.get("hits", []): add(fx, t_, hit, .30)
+    for t_ in SX.get("punches", []): add(fx, t_, punch, .20)
+    for t_ in SX.get("buzzes", []): add(fx, t_, buzz, .10)
+    for t_ in SX.get("dings", []): add(fx, t_, ding_wav, .14)
+    for t_ in (SX["wahwah"] if isinstance(SX.get("wahwah"), list) else ([SX["wahwah"]] if SX.get("wahwah") is not None else [])):
+        if wah_wav is not None: add(fx, t_, wah_wav, .07)
+    for t_ in (SX["descend"] if isinstance(SX.get("descend"), list) else ([SX["descend"]] if SX.get("descend") is not None else [])):
+        if desc_wav is not None: add(fx, t_, desc_wav, .20)
+    if hb_wav is not None:
+        hb_ranges = SX.get("heartbeat", [])
+        if hb_ranges and isinstance(hb_ranges[0], (int, float)): hb_ranges = [hb_ranges]
+        for a, b_ in hb_ranges:
+            t_cur = float(a); seg_len = len(hb_wav) / SR
+            while t_cur < float(b_) - .05:
+                rem = int(min(len(hb_wav), (float(b_) - t_cur) * SR))
+                add(fx, t_cur, hb_wav[:rem], .50); t_cur += seg_len
     cs = censor_set(c); vc = v.copy(); f_ = int(.015 * SR)
     if cs and os.path.exists(os.path.join(d, "vw.srt")):
         cf_fix = c.get("words", {}).get("fix", {})
@@ -807,7 +861,11 @@ def mix(c):
             if w2 in cs:
                 i0 = max(0, round((a - .02) * SR)); i1 = min(len(vc), round((b + .03) * SR))
                 if i1 > i0:
-                    bt = np.arange(i1 - i0) / SR; bleep = np.sin(2 * np.pi * 880 * bt) * .06
+                    if bleep_wav is not None:
+                        rep = math.ceil((i1 - i0) / len(bleep_wav))
+                        bleep = np.tile(bleep_wav, rep)[:i1 - i0].copy() * .06
+                    else:
+                        bt = np.arange(i1 - i0) / SR; bleep = np.sin(2 * np.pi * 880 * bt) * .06
                     bf = min(f_, len(bleep) // 3)
                     if bf > 0: bleep[:bf] *= np.linspace(0, 1, bf); bleep[-bf:] *= np.linspace(1, 0, bf)
                     if i0 >= f_: vc[i0 - f_:i0] *= np.linspace(1, 0, f_)
