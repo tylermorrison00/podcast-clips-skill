@@ -1,0 +1,71 @@
+{
+  "style": "kinetic-podcast",
+  "caption_style": "kinetic",
+  "titles": [
+    "0 When|0.42 /you",
+    "1.91 come out of|2.43 *surgery",
+    "2.96 and you\u2019re in the|3.32 /recovery room",
+    "4.03 the surgeon|4.61 is very|4.98 *hands off.",
+    "5.96 The surgeon|6.77 is only there",
+    "8.19 if there is a|8.98 *surgical|9.97 issue."
+  ],
+  "motion": {
+    "position": [
+      0.16,
+      0.28,
+      0.22,
+      1
+    ],
+    "scale": [
+      0.18,
+      0.15,
+      0.29,
+      1.1
+    ],
+    "exit": [
+      0.48,
+      0,
+      0.89,
+      0.46
+    ],
+    "opacity": [
+      0.14,
+      0.05,
+      0.36,
+      1
+    ],
+    "reflow": [
+      0.33,
+      0,
+      0.21,
+      1
+    ],
+    "entry": 0.236,
+    "accent": 0.265,
+    "delay": 0.033,
+    "side": [
+      8.19
+    ],
+    "sweep": [
+      4.03
+    ]
+  },
+  "whips": [
+    5.95
+  ],
+  "light": [
+    4.04
+  ],
+  "hits": [],
+  "overlays": [],
+  "mg": [],
+  "sfx": {
+    "hits": [
+      2.52
+    ]
+  },
+  "music": {
+    "sections": [],
+    "volume": 0
+  }
+}

@@ -208,11 +208,21 @@ THEMES = {"navy": ((60, 24, 12), (130, 50, 20)), "teal": ((36, 30, 8), (70, 70, 
           "purple": ((40, 12, 30), (90, 20, 70)), "dark": ((12, 12, 12), (40, 40, 40)),
           "light": ((248, 246, 244), (242, 244, 248)), "obsidian": ((18, 12, 10), (28, 18, 14))}   # BGR top, bottom
 
+def is_kinetic(c):
+    return c.get("caption_style") in ("kinetic", "style2") or (
+        "caption_style" not in c and c.get("style") == "kinetic-podcast"
+    )
+
 class Clip:
     def __init__(s, c):
         s.c = c; s.d = c["_dir"]
+        s.kinetic = is_kinetic(c)
+        if s.kinetic:
+            import kinetic
+            s.titles, s.kinetic_fonts = kinetic.prepare(c, censor_set(c), mask_word)
+            print("Kinetic fonts:", s.kinetic_fonts)
         yy, xx = np.mgrid[0:H, 0:W]; r = np.sqrt(((xx - W / 2) / (W * .75)) ** 2 + ((yy - H / 2) / (H * .68)) ** 2)
-        v = np.clip(1.06 - .42 * np.clip(r - .35, 0, 1) ** 1.4 * 1.6, .45, 1); s.vig = cv2.merge([(v * 255).astype(np.uint8)] * 3)
+        v = np.clip(1.06 - (.16 if s.kinetic else .42) * np.clip(r - .35, 0, 1) ** 1.4 * 1.6, .45, 1); s.vig = cv2.merge([(v * 255).astype(np.uint8)] * 3)
         s.words = get_words(c); s.KEY = set(k.lower() for k in c.get("keywords", []))
         s.groups = []; g = []; max_w = c.get("words_per_caption", 3 if c.get("caption_style") == "er_clean" else 1)
         for i, (t, w) in enumerate(s.words):
@@ -608,10 +618,10 @@ class Clip:
             p0, n = pinfo; z = 1 + .07 * p0 / n; out = []
             for hh, cx in ((src[:960], .46), (src[960:], .56)):
                 out.append(zoomed(hh, z, cx, .42, sx, sy, (W, 960)))
-            fr = np.vstack(out); cv2.rectangle(fr, (0, 955), (W, 965), (0, 214, 255), -1); lay = "split"
+            fr = np.vstack(out); cv2.rectangle(fr, (0, 955), (W, 965), (22,22,22) if s.kinetic else (0,214,255), -1); lay = "split"
         else:
             si = max(j for j, x in enumerate(c["_segt"]) if x <= t + 1e-3); p = t - c["_segt"][si]
-            z = (1.04 if si % 2 == 0 else 1.0) + .016 * p
+            z = (1.04 if si % 2 == 0 else 1.0) + (.006 if s.kinetic else .016) * p
             for h in s.hits:
                 if 0 <= t - h < .8: z += .1 * (1 - (t - h) / .8)
             fr = zoomed(src, z, .52, .36, sx, sy); lay = "solo"
@@ -633,6 +643,9 @@ class Clip:
             paste(fr, s.quote[2], 200, 520, 1, .9)
             for t0, im, y in s.quote[3]:
                 if t >= t0: paste(fr, im, 540, y, 1 + .6 * (1 - ease((t - t0) / .14)))
+        if s.kinetic and lay != "mg" and not q:
+            import kinetic
+            return kinetic.draw(s, fr, t, lay)
         if lay != "mg" and not q:
             for gi, (t0, t1, g) in enumerate(s.groups):
                 if t0 <= t < t1:
@@ -812,6 +825,9 @@ def mix(c):
         else:
             for j, m in enumerate([77, 74, 70, 67, 62, 58]): add(mus, desc_t + j * .22, marimba(mtof(m)), .20)
     prev_end = [m["t1"] for m in c.get("mg", [])]
+    if is_kinetic(c):
+        for at in c.get("whips", []):
+            add(fx, at - .16, whoosh, .038)
     for bb in c.get("broll", []):
         en = bb.get("enter", "slide" if bb.get("mode") == "card" else "whip")
         if en in ("slide", "whip"): add(fx, bb["t0"] - .12, whoosh, .05)
