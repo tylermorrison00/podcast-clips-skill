@@ -94,8 +94,15 @@ user's personal TikTok/Instagram username to GitHub.
 - **Sound Effects (`sfx/` — MANDATORY in EVERY clip)**:
   `clipkit.py` loads the 9 clean WAV SFX in `sfx/` (`02_pop`, `03_impact_hit`, `04_short_punch`, `05_wrong_buzz`, `06_ding`, `08_wah_wah`, `09_heartbeat`, `10_descend_notes`, `11_bleep`) for overlays, hits, quotes, censored words, and **MUST always include explicit `"sfx"` cues** in `clip.json`:
   - `"sfx": {"heartbeat": [[t0, t1]], "pops": [...], "hits": [...], "punches": [...], "dings": [...], "buzzes": [...], "descend": t}` matched to key story beats (hook impact, tense heartbeat, punch-in reveals, downhill twists), in addition to automatic `overlays` pop/hit SFX and `censor_words` bleep.
-  - Voice is auto-ducked; loudness -14 LUFS.
-- **Music** (made in code, no copyright): `music.sections` = `[[start, end, kind, energy]]` with **`dark`**, **`suspense`**, and **`stop`** ONLY (**NEVER use `groove` / playful marimba music**).
+  - Duck the music under speech. Target −14 LUFS for the finished mix.
+
+### Global music rule for all agents and styles
+
+- Include a soft instrumental bed on new edits unless the user asks for no music, supplies their own soundtrack or requests that the existing audio stay unchanged. This global audio default takes precedence over silent example settings. Keep dialogue clear and avoid loud beats, vocals and abrupt drops.
+- Use the [included music pack](music/README.md). Give each clip a unique name and set `"music": {"track": "auto", "volume": 0.20}`. Replace any example's silent music object when starting a new edit. The engine rotates four original 85–88 second tracks across new clip names and remembers each selection locally for revisions. Copy the printed track ID into the config for portable edits.
+- For a specific mood choose `after-hours`, `paper-lantern`, `still-water` or `soft-focus`. Avoid repeating the preceding clip's track when choosing manually. The mixer trims the bed to the approved cut, fades both ends and ducks the music automatically. Never shorten speech to fit a track.
+- Check the opening, pauses, dense dialogue and the final words at phone volume. Adjust music.volume if needed. Use `"music": {"enabled": false}` for requested SFX-only edits. Existing explicit zero gain is honored. Keep older manually scored sections when preserving an approved edit.
+
 
 ### Kinetic Podcast workflow from source to export
 
@@ -133,9 +140,9 @@ user's personal TikTok/Instagram username to GitHub.
 | broll | {t0,t1,img,mode full/card,enter cut,zoom [a,b],focus [x,y]} |
 | mg | [] (keep empty) |
 | overlays | {t0,t1,type label/stamp/x,text,size,fg,bg/color,anim pop/slide,y} |
-| music, sfx | {bpm,sections,tapestop,descend,volume}, {heartbeat,pops,hits,punches,dings,buzzes,descend} |
+| music, sfx | {track,volume,enabled} or legacy {bpm,sections,tapestop,descend,volume}, {heartbeat,pops,hits,punches,dings,buzzes,descend} |
 All overlay/b-roll/music/sfx times are OUTPUT seconds (use the word times printed by `cut`).
 
 ## Share the skill
 
-Run `python pack.py` from the repository root after approved changes. It builds podcast-clips-skill.zip with the engine, both styles, example, SFX, fonts and license. It leaves installed agent folders alone. Extract the full podcast-clips folder into the target agent's skills directory when installing. Keep private footage and working projects outside the package.
+Run `python pack.py` from the repository root after approved changes. It builds podcast-clips-skill.zip with the engine, both styles, example, music pack, SFX, fonts and licenses. It leaves installed agent folders alone. Extract the full podcast-clips folder into the target agent's skills directory when installing. Keep private footage and working projects outside the package.

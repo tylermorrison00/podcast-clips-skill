@@ -811,7 +811,12 @@ def mix(c):
         add(mus, t0, pad([mtof(41), mtof(48), mtof(56)], t1 - t0 + .3), .22 * e)
         for x in np.arange(t0, t1, b / 2): add(mus, x, hat(), .10 * e)
     FN = {"groove": groove, "dark": dark, "stop": stop, "suspense": suspense}
-    for sec in M.get("sections", [[0, dur, "groove"]]):
+    enabled = M.get("enabled", True) and M.get("volume", 1) > 0
+    use_pack = enabled and ("track" in M or not M.get("sections"))
+    if use_pack:
+        from soundtrack import bed
+        mus[:n] = bed(c["name"], M, n, SR)
+    for sec in (M.get("sections", []) if enabled and not use_pack else []):
         a, z, kind = sec[0], min(sec[1], dur + .2), sec[2]; e = sec[3] if len(sec) > 3 else 1.0
         FN[kind](a, z, e)
     if M.get("tapestop") is not None:
@@ -915,8 +920,11 @@ def mix(c):
                     vc[i0:i1] = bleep
     sf.write(os.path.join(d, "voice_clean.wav"), vc, SR)
     sf.write(os.path.join(d, "music.wav"), np.clip(mus[:n], -1, 1), SR); sf.write(os.path.join(d, "fx.wav"), np.clip(fx[:n], -1, 1), SR)
+    volume = M.get("volume", .20 if use_pack else .42) if enabled else 0
+    duck = ("threshold=0.045:ratio=2.1:attack=35:release=520" if use_pack
+            else "threshold=0.03:ratio=6:attack=15:release=280")
     fc = ("[0]highpass=f=80,afftdn=nr=8,equalizer=f=3200:t=q:w=1:g=2.5,acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2,asplit[v][k];"
-          f"[1]volume={M.get('volume', 0.42)}[m];[m][k]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=280[md];[2]volume=0.9[f];"
+          f"[1]volume={volume}[m];[m][k]sidechaincompress={duck}[md];[2]volume=0.9[f];"
           f"[v][md][f]amix=3:normalize=0,afade=t=out:st={dur - .12:.3f}:d=0.12,loudnorm=I=-14:TP=-1.5:LRA=9[o]")
     run(["ffmpeg", "-v", "error", "-y", "-i", "voice_clean.wav", "-i", "music.wav", "-i", "fx.wav", "-filter_complex", fc, "-map", "[o]",
          "-ar", "48000", "-ac", "2", "mix.wav"], cwd=d)
