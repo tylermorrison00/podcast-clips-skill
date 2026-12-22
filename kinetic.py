@@ -1,4 +1,4 @@
-"""Clip 11 kinetic captions. All times are on the edited output timeline."""
+"""Kinetic captions. All times are on the edited output timeline."""
 from pathlib import Path
 import math
 import os
@@ -120,13 +120,17 @@ def lettering(txt,stack,i,fonts):
     col=((255,255,255),)*2
     if key=='*':col=((255,143,0),(255,248,0)) if i%3 else ((255,222,0),(255,255,24))
     if key=='!':col=((255,37,182),(255,116,250))
-    if key=='/' and i%2:col=((137,234,255),(216,174,255))
+    if key=='/':col=((255,37,182),(255,116,250))
     rgb=np.linspace(*col,w).astype('uint8')[None,:,:]
     im=Image.new('RGBA',(w,h))
     for r,off,opacity,color in [(9,7,.84,(0,0,0)),(18,0,.54 if key else 0,col[0]),(4,0,.45,(0,0,0))]:
         if not opacity:continue
         mask=Image.fromarray(np.roll(a,off,axis=0)).filter(ImageFilter.GaussianBlur(r)).point(lambda v:v*opacity)
         layer=Image.new('RGBA',im.size,color);layer.putalpha(mask);im=Image.alpha_composite(im,layer)
+    if key in ("/","!"):
+        shadow=Image.new("RGBA",im.size,(0,0,0,0))
+        shadow.putalpha(Image.fromarray(cv2.GaussianBlur(cv2.dilate(a,np.ones((7,7),np.uint8)),(0,0),3)).point(lambda n:n*.83))
+        im=Image.alpha_composite(im,shadow)
     fg=Image.fromarray(np.broadcast_to(rgb,(h,w,3)).copy());fg.putalpha(Image.fromarray(a))
     return np.array(Image.alpha_composite(im,fg)),h-104
 
@@ -184,9 +188,9 @@ def kinetic(s,fr,t,lay,i,g,end):
     m=s.c['motion']
     start=g[0][0]
     quiet=len(g)==1 and g[0][1][0] not in '*/!'
-    side=start in m.get('side',[])
+    side=lay=='solo' and start in m.get('side',[]) and not any(p['t0']<end and p['t1']>start for p in s.layers)
     sweep=start in m.get('sweep',[])
-    if i not in s.cache:
+    if (i,side) not in s.cache:
         s.cache.clear()
         lines=[]
         for at,txt in g:
@@ -196,17 +200,20 @@ def kinetic(s,fr,t,lay,i,g,end):
                 im=cv2.resize(im,None,fx=fac,fy=fac,interpolation=cv2.INTER_AREA)
                 h*=fac
             lines.append((im.shape[1],h,motion_words(im,txt)))
-        s.cache[i]=lines
-    lines=s.cache[i]
+        s.cache[i,side]=lines
+    lines=s.cache[i,side]
     ht=sum(h for _,h,_ in lines)+6*(len(lines)-1)
     anchor=1120 if sweep else 1090
     if quiet:anchor=1045
     if lay=='split':anchor=960
     if side:anchor=1195
-    for br in s.br:
-        if br.get('mode')!='card':continue
-        weight=graph(min(t-br['t0']+.16,br['t1']-t+.22)/.28,m['reflow'])
-        anchor+=(1485-anchor)*weight
+    if lay=="solo":
+        for shot in s.c.get("framing",[]):
+            if shot["t0"]<=t<shot["t1"]:
+                anchor=shot.get("caption_y",anchor)
+                break
+    if lay=="full":anchor=960
+    if lay=="card":anchor=1530
     y=anchor-ht/2
     for j,((at,txt),(w,h,words)) in enumerate(zip(g,lines)):
         sign=(-1)**(i+j)
@@ -215,7 +222,7 @@ def kinetic(s,fr,t,lay,i,g,end):
         span=min(end-at,until-at+.11)
         duration=min(m['accent'] if strong else m['entry'],span*.65)
         step=min(m['delay'],max(0,span*.30/max(1,len(words)-1)))
-        center=540+sign*(min(88,(1014-w+104)/2) if len(g)>1 else 0)
+        center=540 if lay=="full" else 540+sign*(min(88,(1014-w+104)/2) if len(g)>1 else 0)
         if side:
             if j==0:y=644
             if j==len(g)-1:y=1110

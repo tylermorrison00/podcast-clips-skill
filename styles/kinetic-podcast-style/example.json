@@ -2,12 +2,11 @@
   "style": "kinetic-podcast",
   "caption_style": "kinetic",
   "titles": [
-    "0 When|0.42 /you",
-    "1.91 come out of|2.43 *surgery",
-    "2.96 and you\u2019re in the|3.32 /recovery room",
-    "4.03 the surgeon|4.61 is very|4.98 *hands off.",
-    "5.96 The surgeon|6.77 is only there",
-    "8.19 if there is a|8.98 *surgical|9.97 issue."
+    "0 Start with|0.48 *a checklist.",
+    "1.91 Then plan|2.33 /a meal.",
+    "3.92 How many|4.5 !open beds?",
+    "6.35 We need|6.88 someone to talk to.",
+    "8.83 It takes|9.35 *time."
   ],
   "motion": {
     "position": [
@@ -43,29 +42,94 @@
     "entry": 0.236,
     "accent": 0.265,
     "delay": 0.033,
-    "side": [
-      8.19
-    ],
+    "side": [],
     "sweep": [
-      4.03
+      0,
+      3.92
     ]
   },
   "whips": [
-    5.95
+    3.92
   ],
   "light": [
-    4.04
+    8.83
   ],
   "hits": [],
   "overlays": [],
   "mg": [],
   "sfx": {
     "hits": [
-      2.52
+      0.48,
+      4.5
+    ],
+    "dings": [
+      2.33
     ]
   },
   "music": {
-    "sections": [],
-    "volume": 0
-  }
+    "track": "auto",
+    "volume": 0.2
+  },
+  "framing": [
+    {
+      "t0": 0,
+      "t1": 3.8,
+      "headroom": 160
+    },
+    {
+      "t0": 8.83,
+      "t1": 10.5,
+      "caption_y": 1290
+    }
+  ],
+  "panels": [
+    {
+      "t0": 0.18,
+      "t1": 1.88,
+      "img": "checklist.jpg",
+      "x": 283,
+      "y": 285,
+      "shape": "portrait",
+      "scale": 0.79,
+      "tilt": -6,
+      "behind": true,
+      "badge": "list"
+    },
+    {
+      "t0": 2.2,
+      "t1": 3.77,
+      "img": "meal.jpg",
+      "x": 800,
+      "y": 285,
+      "shape": "circle",
+      "scale": 0.91,
+      "tilt": 5,
+      "behind": true,
+      "badge": "meal"
+    }
+  ],
+  "broll": [
+    {
+      "t0": 3.92,
+      "t1": 6.35,
+      "img": "shelter.jpg",
+      "mode": "full",
+      "enter": "cut",
+      "zoom": [
+        1,
+        1.09
+      ]
+    },
+    {
+      "t0": 6.35,
+      "t1": 8.83,
+      "img": "conversation.jpg",
+      "mode": "card",
+      "enter": "cut",
+      "zoom": [
+        1,
+        1.09
+      ]
+    }
+  ]
 }

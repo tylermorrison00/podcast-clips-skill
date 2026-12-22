@@ -1,108 +1,159 @@
-﻿"""One-time setup for the Podcast Clip Engine. Safe to run again (skips what is already there).
+"""Check the current Python environment first. Only repair missing components on request."""
+import argparse
+import hashlib
+import importlib
+import importlib.util
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
 
-  python setup.py            -> check + install everything
-  python setup.py --check    -> only report what is missing
+ROOT = Path(__file__).resolve().parent
+PACKAGES = {"numpy":"numpy","scipy":"scipy","PIL":"pillow",
+            "cv2":"opencv-python-headless","soundfile":"soundfile"}
+WHISPER = ("ggml-base.en.bin","sha1","137c40403d78fd54d454da0f9bd998f78703390c",
+           "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin")
+MATTE = ("u2netp.onnx","sha256","309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+         "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx")
 
-Installs / checks:
-  1. FFmpeg 8+ "full" build with the built-in whisper filter (Windows: winget Gyan.FFmpeg, ~200 MB)
-  2. Python packages: numpy scipy pillow opencv-python-headless soundfile (~120 MB)
-  3. Whisper speech model ggml-base.en.bin (142 MB) -> models/
-  4. Fonts: Segoe UI Black + Impact (built into Windows); on other systems downloads
-     Montserrat Black + Anton (free Google Fonts, ~1 MB) -> fonts/
-"""
-import os, sys, shutil, subprocess, hashlib, urllib.request, platform
-from concurrent.futures import ThreadPoolExecutor
-HERE = os.path.dirname(os.path.abspath(__file__))
-CHECK = "--check" in sys.argv
-MODEL = os.path.join(HERE, "models", "ggml-base.en.bin")
-MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin"
-MODEL_SIZE, MODEL_SHA1 = 147964211, "137c40403d78fd54d454da0f9bd998f78703390c"
-PKGS = {"numpy": "numpy", "scipy": "scipy", "PIL": "pillow", "cv2": "opencv-python-headless", "soundfile": "soundfile"}
-FONT_URLS = {"Montserrat-Black.ttf": "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
-             "Anton-Regular.ttf": "https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf"}
-ok = True
 
-def say(m): print(m, flush=True)
+def valid(path, spec):
+    if not path.is_file():
+        return False
+    digest = hashlib.new(spec[1])
+    with path.open("rb") as src:
+        for block in iter(lambda: src.read(1024*1024), b""):
+            digest.update(block)
+    return digest.hexdigest() == spec[2]
 
-def ffmpeg_ok():
-    exe = shutil.which("ffmpeg")
-    if not exe: return False, "ffmpeg not found"
-    f = subprocess.run([exe, "-hide_banner", "-filters"], capture_output=True, text=True).stdout
-    if " whisper " not in f: return False, "ffmpeg found but it has no whisper filter (need FFmpeg 8+ full build)"
-    return True, exe
 
-r, msg = ffmpeg_ok()
-if r: say(f"[ok] ffmpeg with whisper: {msg}")
-else:
-    say(f"[missing] {msg}")
-    if not CHECK:
-        if platform.system() == "Windows":
-            say("Installing FFmpeg full build with winget (about 200 MB)...")
-            subprocess.run(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--accept-source-agreements", "--accept-package-agreements"])
-            say("Close and reopen the terminal so the new ffmpeg is on PATH, then run setup.py again.")
-        elif platform.system() == "Darwin":
-            subprocess.run(["brew", "install", "ffmpeg"])
-        else:
-            say("Install FFmpeg 8+ built with whisper (e.g. a recent static 'full' build) and put it on PATH.")
-    ok = False
+def model(spec, check, sources):
+    dest = ROOT/"models"/spec[0]
+    if valid(dest,spec):
+        print("[ok]",dest)
+        return True
+    if spec == MATTE:
+        cached = Path(os.environ.get("U2NET_HOME",str(Path.home()/".u2net")))/spec[0]
+        if valid(cached,spec):
+            print("[ok]",cached)
+            return True
+    for folder in sources:
+        source = Path(folder).expanduser()/spec[0]
+        if valid(source,spec):
+            print("[available locally]",source)
+            if check:
+                print("Run setup with the same --models-from paths without --check to copy it.")
+                return False
+            dest.parent.mkdir(exist_ok=True)
+            shutil.copy2(source,dest)
+            return True
+    print("[missing or invalid]",dest)
+    if check:
+        return False
+    dest.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        part = Path(tmp)/spec[0]
+        with urllib.request.urlopen(spec[3],timeout=120) as src, part.open("wb") as out:
+            shutil.copyfileobj(src,out)
+        if not valid(part,spec):
+            print("[error] Incomplete or incorrect model. Existing files preserved.")
+            return False
+        os.replace(part,dest)
+    return True
 
-miss = []
-for mod, pip in PKGS.items():
-    try: __import__(mod)
-    except Exception: miss.append(pip)
-if not miss: say("[ok] python packages")
-else:
-    say(f"[missing] python packages: {' '.join(miss)}")
-    if not CHECK:
-        subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", *miss], check=False)
 
-def sha1(p):
-    h = hashlib.sha1()
-    with open(p, "rb") as f:
-        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
-    return h.hexdigest()
+def programs(check):
+    missing = []
+    for tool in ("ffmpeg","ffprobe"):
+        path = shutil.which(tool)
+        if not path:
+            missing.append(tool)
+            continue
+        args = ["-hide_banner","-filters"] if tool=="ffmpeg" else ["-version"]
+        result = subprocess.run([path,*args],capture_output=True)
+        if result.returncode or (tool=="ffmpeg" and b" whisper " not in result.stdout):
+            print("[incompatible]",path,"Check PATH and use a full FFmpeg build with whisper.")
+            return False
+        print("[ok]",path)
+    if not missing:
+        return True
+    print("[missing]",", ".join(missing))
+    if not check and len(missing)==2:
+        if platform.system()=="Windows" and shutil.which("winget"):
+            subprocess.run(["winget","install","-e","--id","Gyan.FFmpeg","--accept-source-agreements","--accept-package-agreements"])
+        elif platform.system()=="Darwin" and shutil.which("brew"):
+            subprocess.run(["brew","install","ffmpeg"])
+    print("Locate the missing binary in your existing full build first. Refresh PATH and check again.")
+    return False
 
-if os.path.exists(MODEL) and os.path.getsize(MODEL) == MODEL_SIZE:
-    say("[ok] whisper model")
-else:
-    say("[missing] whisper model (142 MB)")
-    if CHECK: ok = False
-    else:
-        os.makedirs(os.path.dirname(MODEL), exist_ok=True)
-        N = 8; step = MODEL_SIZE // N + 1     # 8 parallel parts: much faster on slow internet
-        def part(i):
-            a, b = i * step, min(MODEL_SIZE, (i + 1) * step) - 1; p = f"{MODEL}.p{i}"
-            for _ in range(80):
-                have = os.path.getsize(p) if os.path.exists(p) else 0
-                if have >= b - a + 1: return
-                req = urllib.request.Request(MODEL_URL, headers={"Range": f"bytes={a+have}-{b}", "User-Agent": "clip-engine"})
-                try:
-                    with urllib.request.urlopen(req, timeout=60) as r, open(p, "ab") as f:
-                        while True:
-                            c = r.read(1 << 16)
-                            if not c: break
-                            f.write(c)
-                except Exception: pass
-        say("Downloading in 8 parts...")
-        with ThreadPoolExecutor(N) as ex: list(ex.map(part, range(N)))
-        with open(MODEL, "wb") as o:
-            for i in range(N):
-                with open(f"{MODEL}.p{i}", "rb") as f: o.write(f.read())
-                os.remove(f"{MODEL}.p{i}")
-        if sha1(MODEL) != MODEL_SHA1:
-            os.remove(MODEL); say("[error] model download damaged, run setup.py again"); ok = False
-        else: say("[ok] whisper model downloaded")
 
-if platform.system() == "Windows" and os.path.exists(r"C:\Windows\Fonts\seguibl.ttf") and os.path.exists(r"C:\Windows\Fonts\impact.ttf"):
-    say("[ok] fonts (Segoe UI Black + Impact)")
-else:
-    fd = os.path.join(HERE, "fonts"); os.makedirs(fd, exist_ok=True)
-    for n, u in FONT_URLS.items():
-        p = os.path.join(fd, n)
-        if os.path.exists(p): continue
-        say(f"[missing] font {n}")
-        if not CHECK: urllib.request.urlretrieve(u, p)
-    say("[ok] fonts folder")
+def packages(check, behind):
+    deps = dict(PACKAGES)
+    if behind:
+        deps["onnxruntime"]="onnxruntime"
+    missing = []
+    good = True
+    for mod,dist in deps.items():
+        if importlib.util.find_spec(mod) is None:
+            missing.append(dist)
+            continue
+        try:
+            importlib.import_module(mod)
+            print("[ok]",mod)
+        except Exception as exc:
+            print("[broken]",mod,exc,"Check interpreter and native libraries before repair.")
+            good = False
+    if missing:
+        print("[missing]", *missing)
+        if check:
+            return False
+        subprocess.run([sys.executable,"-m","pip","install",*missing],check=True)
+        # New packages may need a fresh interpreter to load native libraries.
+        return subprocess.run([sys.executable,"-c","import "+",".join(deps)]).returncode==0 and good
+    return good
 
-say("READY" if ok else "NOT READY: fix the lines marked above, then run setup.py again")
 
+def assets():
+    paths = [ROOT / name for name in ("clipkit.py","kinetic.py","panels.py","soundtrack.py")]
+    paths += [ROOT/"music"/(n+".mp3") for n in ("after-hours","paper-lantern","still-water","soft-focus")]
+    paths += [ROOT/"styles"/"clean-podcast-style"/"fonts"/("Montserrat-"+w+".ttf") for w in ("Black","Bold")]
+    paths += [ROOT/"styles"/"kinetic-podcast-style"/"fonts"/("Liberation"+w+".ttf")
+              for w in ("Sans-Regular","Sans-Bold","Sans-Italic","Sans-BoldItalic","Serif-Italic")]
+    missing = [str(p) for p in paths if not p.is_file() or not p.stat().st_size]
+    if len(list((ROOT/"sfx").glob("*.wav"))) < 9:
+        missing.append("sfx/*.wav")
+    if missing:
+        print("[incomplete skill] Restore from the full ZIP:",*missing)
+        return False
+    print("[ok] renderer, fonts, music and SFX")
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check",action="store_true",help="Read-only. Do not install or download.")
+    parser.add_argument("--behind",action="store_true",help="Include optional behind-speaker segmentation.")
+    parser.add_argument("--models-from",action="append",default=[],metavar="DIR",
+                        help="Reuse verified models from an existing directory. Repeat for more folders.")
+    args=parser.parse_args()
+    if sys.version_info < (3,10):
+        print("Select Python 3.10 or newer.")
+        return 1
+    print("Python",sys.executable,sys.version.split()[0])
+    tests=[programs(args.check),packages(args.check,args.behind),assets()]
+    for spec in ([WHISPER,MATTE] if args.behind else [WHISPER]):
+        try:
+            tests.append(model(spec,args.check,args.models_from))
+        except OSError as exc:
+            print("[error]",exc)
+            tests.append(False)
+    print("READY" if all(tests) else "NOT READY. Fix reported items and rerun --check.")
+    return int(not all(tests))
+
+
+if __name__=="__main__":
+    sys.exit(main())

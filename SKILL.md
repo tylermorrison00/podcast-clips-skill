@@ -5,24 +5,33 @@ description: Turn a long podcast video (downloaded from YouTube, any resolution,
 
 # Podcast clips (viral 9:16 edit)
 
-Use the folder containing this SKILL.md as the engine root on Antigravity, Claude, Codex or another agent. Keep clipkit.py, kinetic.py, setup.py, styles/, sfx/ and examples/ together.
+Use the folder containing this SKILL.md as the engine root on Antigravity, Claude, Codex or another agent. Keep clipkit.py, kinetic.py, panels.py, soundtrack.py, setup.py, music/, styles/, sfx/ and examples/ together.
 Run every command from this engine folder. Talk to the user in their own language, short and simple; no code dumps.
 **Updates policy:** Whenever improving or updating this skill, push to GitHub (`tylermorrison00/podcast-clips-skill`).
 Never touch or update any `Claude` folders (`C:\Users\talha\Claude\...` or `C:\Users\talha\.claude\...`), and never push any
 user's personal TikTok/Instagram username to GitHub.
 
-## 0. Setup - ALWAYS first, install whatever is missing (do not ask the user to do it)
-1. Python 3.10+ must exist. If `python --version` fails: Windows `winget install -e --id Python.Python.3.12`
-   (then use the full path `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`), macOS `brew install python`,
-   Linux `sudo apt install python3 python3-pip`.
-2. `python setup.py` - checks and installs the rest by itself:
-   FFmpeg 8+ full build WITH the whisper filter (Windows: winget `Gyan.FFmpeg`, ~200 MB; reopen the terminal after),
-   Python packages `numpy scipy pillow opencv-python-headless soundfile` (~120 MB),
-   whisper speech model `models/ggml-base.en.bin` (142 MB, downloaded in 8 parallel parts, checksum verified),
-   fonts (Windows has Segoe UI Black + Impact; elsewhere it downloads free Montserrat + Anton).
-   Run it again until it prints `READY`. Tell the user sizes before big downloads if they asked to be told.
-3. Choose the style in section 5 before planning images. Clean Podcast is the default (`style: "clean-podcast"`, `caption_style: "er_clean"`). Apply the global capability check in section 4 to every agent. Check Clean fonts with `python -c "import clipkit; print(clipkit.resolve_clean_fonts({}))"` and Kinetic fonts with `python -c "import kinetic; print(kinetic.resolve_fonts({}))"`. Both styles bundle portable SIL OFL fonts under `styles/<style>/fonts/`.
-4. **Iterative Learning & Account Check**: Ask the user for their TikTok/Reels username (never hardcode or push any
+## 0. Check this computer before every job
+
+Use this procedure with Antigravity, Claude, Codex or another agent. Extract the whole `podcast-clips` folder into the agent's skills directory. Work from the directory containing this file and `clipkit.py`. Keep existing user projects and models when updating. Use the recipient's paths.
+
+1. Select the style in section 5. For a speaker with an image passing behind their silhouette include `--behind` in both commands below. Omit it for ordinary edits. Check image generation separately in section 4.
+2. Try `python --version`, `py -3 --version` on Windows or `python3 --version` on macOS/Linux. Locate any existing Python 3.10+ first. Substitute its command or quoted executable path for `python` throughout. Only if none qualifies, install Python using `winget install -e --id Python.Python.3.12`, `brew install python` or on Debian/Ubuntu `sudo apt install python3 python3-pip python3-venv`. Reopen the terminal and verify the version.
+3. Run `python setup.py --check --behind`. This only inspects. **READY means skip installation.** On a partial installation inspect the reported paths, active environment and PATH before installing anything. If the agent cannot run commands, give the user the exact missing item and command.
+4. For missing components run `python setup.py --behind` once. Reuse existing models with `python setup.py --behind --models-from "path/to/models"`. Repeat the flag for more directories. The script checks hashes before copying or downloading. Reopen the terminal after PATH changes and repeat the check. Resolve any remaining failures individually.
+5. Verify selected fonts with `python -c "import kinetic; print(kinetic.resolve_fonts({}))"` or `python -c "import clipkit; print(clipkit.resolve_clean_fonts({}))"`. Licensed portable faces ship in each collection. No system font installation is required.
+
+### What each component does
+
+| Component | Task and recovery |
+|---|---|
+| FFmpeg and FFprobe | Decode, extract, transcribe, mix, encode and inspect. Check `ffmpeg -filters` for `whisper` and `ffprobe -version`. If one is missing, locate its sibling in the existing bin folder and fix PATH. With both missing, setup can try Gyan.FFmpeg via winget or FFmpeg via Homebrew. On Debian/Ubuntu use `sudo apt install ffmpeg` if missing. Verify the filter on every platform. If absent, select a full whisper-enabled build on PATH before transcription. |
+| Python packages | NumPy handles pixels and samples, SciPy processes sound, Pillow measures type and draws cards, OpenCV crops and composites frames, SoundFile reads and writes audio. Setup tests imports and passes only missing packages to pip. For broken imports inspect `python -m pip check` and native libraries. For a managed system Python use a writable virtual environment, e.g. `python -m venv .venv` and its `Scripts/python.exe` on Windows or `bin/python` elsewhere. Reuse it on subsequent runs. |
+| Whisper | The English transcription model `models/ggml-base.en.bin` is about 142 MB. Setup retrieves it from Hugging Face if needed. Check transcript accuracy against speech. |
+| Optional foreground mask | ONNX Runtime and U2NetP (~4.5 MB from the rembg release) isolate the speaker locally. Setup also checks `U2NET_HOME` or `~/.u2net`. Without them keep cards in clear space or use a separate image cut. |
+| Included resources | Restore missing scripts, fonts, music and sound effects from the complete archive. Models stay outside the ZIP. For offline machines supply verified model files and dependencies locally. |
+
+6. **Iterative Learning & Account Check**: Ask the user for their TikTok/Reels username (never hardcode or push any
    user's personal username to GitHub) so you can check real view/engagement results on their profile. Whenever real
    results show a rule or hook style isn't working, **remove/replace** the old rule in `SKILL.md` with what actually
    works, and push the updated skill to `tylermorrison00/podcast-clips-skill`.
@@ -69,7 +78,8 @@ user's personal TikTok/Instagram username to GitHub.
 2. Check the tools actually available in this session. If a working image-generation tool is available, the agent generates the missing images itself. Use the best available tool on Antigravity, Claude, Codex or any other platform. Check each result, fix obvious mistakes and save it under the agreed filename.
 3. If there is no working image tool, access is missing or quota runs out, ask the user in their language how to arrange the remaining B-roll. For example, “How would you like to provide these images? You can send files, share a folder, or use the prompts below.” In the same message give one row per missing image with filename, output time range, 9:16 or 1:1 ratio, scene and a ready-to-use prompt. Let the user handle image creation or choose another approach.
 4. Continue cuts, framing and text while waiting. Do not silently skip images, switch to stock or external services, substitute unrelated files or call a partial preview final. Once files arrive, verify their content, dimensions and timing. Proceed without missing images only if the user chooses that.
-5. Use the following shot plan for new clips with B-roll.
+5. Match each shot to the current sentence. Write down the audible phrase, intended meaning, visual and start/end times. Derive the subject from this episode. References guide composition and rhythm only. Avoid unrelated property shots, generic hospital scenes or any recurring topic template. Let the speaker carry abstract passages. Use stills with motion unless video generation was requested.
+6. Use the following starting plan for Clean. For Kinetic, mix full scenes, square details and optional speaker panels as described in section 5. Include portrait crops in image requests where appropriate.
 - Generate 6-8 images per clip, one for each concrete thing the speaker describes. Prompt style:
   "Photorealistic cinematic film still, <scene>, <light/mood>, shallow depth of field, no text" (+ "no blood").
   Never make look-alikes of the real hosts or real people; generic characters only.
@@ -80,10 +90,10 @@ user's personal TikTok/Instagram username to GitHub.
 - Save/copy all images into `<clip folder>/images/` with clean filenames (`foggy_road.jpg`, etc.).
 - **NEVER reuse a B-roll image**: never use the same image twice in the same video, and never reuse an image from another video.
 
-## 5. Editing Styles Collection (`styles/`) & Sound Effects
+## 5. Editing Styles Collection (`styles/`) & Sound Effects and Music
 - **Styles Collection (`styles/`):** All editing styles live in `styles/`. Unless the user picks another style, always use the default:
   - **Clean Podcast Style** ([full collection guide](styles/clean-podcast-style.md), [example JSON](styles/clean-podcast-style/example.json)) — **Default style** (`style: "clean-podcast"`, `caption_style: "er_clean"`, `words_per_caption: 3`, `mg: []`, `"enter": "cut"`, `"hits": []`, red/yellow hook & outro banners, 6–8 unique 9:16 + 1:1 B-roll images, `sfx/` cues). Optional `"clean_font_dir"` overrides Windows/Montserrat fonts.
-  - **Kinetic Podcast Style** ([full collection guide](styles/kinetic-podcast-style.md), [example JSON](styles/kinetic-podcast-style/example.json)) — Select for “Kinetic Podcast”, “Style 2” or the Clip 11 look. Set `style: "kinetic-podcast"` and `caption_style: "kinetic"`. The earlier `style2` caption key also works.
+  - **Kinetic Podcast Style** ([full collection guide](styles/kinetic-podcast-style.md), [example JSON](styles/kinetic-podcast-style/example.json)) — Select for “Kinetic Podcast”, “Style 2” or the approved Clip 12 look or earlier Clip 11 look. Set `style: "kinetic-podcast"` and `caption_style: "kinetic"`. The earlier `style2` caption key also works.
 - **Adding New Styles:** When the user brings a new social-media editing style, replicate its look/pacing in `clipkit.py` + `clip.json`, save its spec as `styles/<style-name>.md`, list it here, and push to GitHub.
 - **No Motion-Graphics Cards (`mg`) in Clean Podcast Style**: Keep `mg: []`! Viewers drop off on infographic slides.
 - **Clean Podcast only — banners, captions and transitions**:
@@ -106,13 +116,11 @@ user's personal TikTok/Instagram username to GitHub.
 
 ### Kinetic Podcast workflow from source to export
 
-1. Follow sections 0–3. Work from the corrected edited speech. Keep the source shots and the output caption clock separate. Follow section 4 for missing images. For a motion-only request preserve existing media, cuts, grade and audio.
-2. Read [the complete Kinetic specification](styles/kinetic-podcast-style.md). Merge the example's style fields into your own clip.json. Keep `mg`, `overlays` and camera `hits` empty. Replace the example titles and all cue times. Use the spoken hook and closing line without Clean's banners.
-3. Write timed `titles` for the entire edit. Example: `"4.03 the surgeon|4.61 is very|4.98 *hands off."`. Each string replaces the previous group. Pipes add lines. Times must increase and stay inside the clip. A marked line animates together. Listen and check spelling, punctuation and censor masks. Automatic word grouping does not rewrite these manual captions.
-4. Use Arial 102 px regular or italic for quiet lines and Arial Bold 122 px for white #FFFFFF supporting text. Use 200 px for the following accents. Prefix * with Arial Bold for #FF8F00 → #FFF800 or #FFDE00 → #FFFF18, ! with Arial Bold Italic for #FF25B6 → #FF74FA, and / with Georgia Italic for #FFFFFF or #89EAFF → #D8AEFF. Track at −0.052 em, fit to 910 px and keep 6 px between lines. Add a soft black shadow and 18 px accent glow at 54%. Check the renderer's printed font paths. It prefers installed faces and carries five licensed Liberation fallbacks. For an exact local set supply `kinetic_font_dir` as described in the collection.
-5. Alternate quiet white text with a two- or three-line build. Use x 540, y 1045–1120 for solo, 960 for split and 1485 for cards. Put group start times in `motion.side` for clear space on the right or `motion.sweep` for strong horizontal reveals. Keep faces readable. Follow the guide's Bézier curves for position, scale, opacity, reflow and exit. Start with 135/236/265 ms quiet/normal/accent entries, up to 33 ms stagger and velocity-based blur. Let the text settle before exiting.
-6. Match B-roll to the spoken detail using full scenes or rounded cards. Keep image entries on cut. Add selected `whips` for camera changes and `light` for isolated warm flashes. Use `sfx.hits` on reveals and check the voice against the mix. A whip already supplies a whoosh.
-7. Follow section 6. In addition to each shot, inspect the first frame, peak motion, settled caption and exit. Verify the final line holds through the last word. Save the chosen settings and small improvements in project notes for later reuse.
+1. Follow sections 1–3 to build the cut or load the approved project. Preserve the exact prepared duration for an editing pass. A 65.0 second monetization cut stays 65.0 seconds. Never trim it to fit music or graphics. After a recut regenerate words and remap all cues.
+2. Open the [collection](styles/kinetic-podcast-style.md) and merge its [10.5 second example](styles/kinetic-podcast-style/example.json) into a project copy. Replace demo words, images and times. Set `caption_style` to `kinetic` and `style` to `kinetic-podcast`. Keep banners, decorative overlays and camera hits off.
+3. In `titles` time the first line to the voice and add each reveal with a pipe, e.g. `"0 We need|0.52 *more time."`. Use white supporting text, gold `*` and pink `!` or `/` only. Follow the collection's font table and motion graphs. `kinetic.py` draws the type, easing, glow, blur, whips and flashes. Preview the first moving frame, landing and exit before changing curve values.
+4. Follow the [image placement guide](styles/kinetic-podcast-style.md#4-integrate-footage-images-and-sound). In `clipkit.py` full images get centered text and square cards sit above text on their own blurred backdrop. For solo shots `panels.py` can move a small photo behind the speaker while the caption stays in its normal position. Check the frame for usable space each time. Drop clutter and standalone icons.
+5. Use the global music and SFX settings above. Inspect the mix against the words at each transition. Complete section 6 and keep any unapproved experiments in the project.
 
 ## 6. Preview, render, deliver (User posts directly without checking!)
 - **Mandatory Multi-Frame Preview**:
@@ -122,7 +130,7 @@ user's personal TikTok/Instagram username to GitHub.
   - Cards visible, captions readable, no censored word covered.
   Fix any issue and re-preview until 100% clean before rendering!
 - `python clipkit.py render clip.json` (~5-10 min; run in background). Pieces are cached, so re-renders after text/graphic changes are faster.
-- Check the result: duration 61-65 s, 1080x1920. Verify everything yourself because the user posts directly without checking.
+- Run `ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of csv "out.mp4"` and `ffmpeg -v error -xerror -i "out.mp4" -f null -` with the actual export path. Confirm H.264 at 1080×1920 and 30 fps, AAC audio, complete decoding and the approved duration (1950 frames for 65 s). Check the last audible word and final frame. For a required 60+ second edit confirm duration exceeds 60 seconds. Verify everything yourself because the user posts directly without checking.
 - Deliver: the mp4 path, a TikTok caption with **exactly 5 hashtags** (never more than 5), and remind them to switch on TikTok's "AI-generated" label.
 
 ## clip.json reference
@@ -138,6 +146,8 @@ user's personal TikTok/Instagram username to GitHub.
 | whips, light | Kinetic output times in seconds for whole-frame transitions and flashes |
 | keywords, hook_end, hits, caption_y | red caption words, hook end time, impact times, caption height overrides |
 | broll | {t0,t1,img,mode full/card,enter cut,zoom [a,b],focus [x,y]} |
+| panels | solo image windows with t0, t1, img, x, y, shape, scale, tilt, behind, optional from and badge |
+| framing | solo windows with t0, t1 and optional headroom, zoom, focus, caption_y |
 | mg | [] (keep empty) |
 | overlays | {t0,t1,type label/stamp/x,text,size,fg,bg/color,anim pop/slide,y} |
 | music, sfx | {track,volume,enabled} or legacy {bpm,sections,tapestop,descend,volume}, {heartbeat,pops,hits,punches,dings,buzzes,descend} |

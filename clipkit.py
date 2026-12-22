@@ -24,7 +24,11 @@ def font_paths():
         return (r"C:\Windows\Fonts\seguibl.ttf", r"C:\Windows\Fonts\impact.ttf",
                 r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\segoeuib.ttf", r"C:\Windows\Fonts\georgiai.ttf")
     fd = os.path.join(HERE, "fonts"); f0 = os.path.join(fd, "Montserrat-Black.ttf")
-    return f0, os.path.join(fd, "Anton-Regular.ttf"), f0, f0, f0
+    bundled = os.path.join(HERE,"styles","clean-podcast-style","fonts")
+    if not os.path.isfile(f0):
+        f0 = os.path.join(bundled,"Montserrat-Black.ttf")
+    impact = os.path.join(fd,"Anton-Regular.ttf")
+    return f0, impact if os.path.isfile(impact) else f0, f0, f0, f0
 F, FI, FR, FB, FSI = font_paths()
 
 def run(a, **k): return subprocess.run(a, check=True, **k)
@@ -244,7 +248,9 @@ class Clip:
         s.clean_podcast = is_clean_podcast(c)
         s.clean_fonts = resolve_clean_fonts(c) if s.clean_podcast else {"black": F, "bold": FB}
         if s.kinetic:
-            import kinetic
+            import kinetic, panels
+            s.layers = panels.prepare(c)
+            s.net = panels.session() if any(p.get("behind") for p in s.layers) else None
             s.titles, s.kinetic_fonts = kinetic.prepare(c, censor_set(c), mask_word)
             print("Kinetic fonts:", s.kinetic_fonts)
         yy, xx = np.mgrid[0:H, 0:W]; r = np.sqrt(((xx - W / 2) / (W * .75)) ** 2 + ((yy - H / 2) / (H * .68)) ** 2)
@@ -259,7 +265,10 @@ class Clip:
         s.br = c.get("broll", []); s.img = {}
         for b in s.br:
             if b["img"] in s.img: continue
-            im = cv2.imread(os.path.join(c["_imgdir"], b["img"])); s.img[b["img"]] = s.prep(im, b.get("mode", "full"))
+            path = os.path.join(c["_imgdir"], b["img"])
+            im = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+            if im is None: raise ValueError(f"Unreadable B-roll image {path}")
+            s.img[b["img"]] = s.prep(im, b.get("mode", "full"))
         s.ov = []
         for o in c.get("overlays", []):
             t = o["type"]; im = None
@@ -290,7 +299,7 @@ class Clip:
     def prep(s, im, mode):
         if mode == "card":
             h, w = im.shape[:2]; m = min(h, w); sq = im[(h - m) // 2:(h - m) // 2 + m, (w - m) // 2:(w - m) // 2 + m]
-            bg = cv2.resize(sq, (1920, 1920))[:, 420:1500]; bg = (cv2.GaussianBlur(bg, (0, 0), 28) * .55).astype(np.uint8)
+            bg = cv2.resize(sq, (1920, 1920))[:, 420:1500]; bg = cv2.convertScaleAbs(cv2.resize(cv2.GaussianBlur(cv2.resize(bg,(270,480)),(0,0),7),(1080,1920)),alpha=.55) if s.kinetic else (cv2.GaussianBlur(bg, (0, 0), 28) * .55).astype(np.uint8)
             cd = cv2.resize(sq, (1000, 1000), interpolation=cv2.INTER_LANCZOS4); bl = cv2.GaussianBlur(cd, (0, 0), 1.5)
             return bg, cv2.addWeighted(cd, 1.35, bl, -.35, 0)
         sc = max(W / im.shape[1], H / im.shape[0]); im = cv2.resize(im, None, fx=sc, fy=sc, interpolation=cv2.INTER_LANCZOS4)
@@ -299,6 +308,8 @@ class Clip:
     def broll(s, t, b, sx, sy):
         d = t - b["t0"]; p = d / (b["t1"] - b["t0"]); z0, z1 = b.get("zoom", [1.0, 1.14]); fx, fy = b.get("focus", [.5, .5])
         enter = b.get("enter", "slide" if b.get("mode") == "card" else "whip"); dr = b.get("dir", 1)
+        if s.kinetic:
+            p=p*p*(3-2*p)
         if b.get("mode") == "card":
             bg, cd = s.img[b["img"]]; fr = bg.copy(); cs = int(1000 * (z0 + (z1 - z0) * p) * .95); n = 900
             ci = cv2.resize(cd, (cs, cs)); o = max(0, (cs - n) // 2)
@@ -650,7 +661,18 @@ class Clip:
             z = (1.04 if si % 2 == 0 else 1.0) + (.006 if s.kinetic else .016) * p
             for h in s.hits:
                 if 0 <= t - h < .8: z += .1 * (1 - (t - h) / .8)
-            fr = zoomed(src, z, .52, .36, sx, sy); lay = "solo"
+            lay = "solo"
+            cx, cy = .52, .36
+            if s.kinetic:
+                for shot in c.get("framing", []):
+                    if shot["t0"] <= t < shot["t1"]:
+                        z = shot.get("zoom", z)
+                        cx, cy = shot.get("focus", [cx,cy])
+                        break
+            fr = zoomed(src, z, cx, cy, sx, sy)
+            if s.kinetic and s.layers:
+                import panels
+                panels.room(fr,t,c.get("framing", []))
         if lay != "mg": fr = cv2.multiply(fr, s.vig, scale=1 / 255)
         if c.get("ecg") and c["ecg"][0] <= t < c["ecg"][1]: s.ecg(fr, t)
         if q: fr = (fr * .30).astype(np.uint8)
@@ -670,7 +692,14 @@ class Clip:
             for t0, im, y in s.quote[3]:
                 if t >= t0: paste(fr, im, 540, y, 1 + .6 * (1 - ease((t - t0) / .14)))
         if s.kinetic and lay != "mg" and not q:
-            import kinetic
+            import kinetic, panels
+            if lay == "solo" and s.layers:
+                panels.draw(s, fr, t)
+            if lay == "full":
+                if not hasattr(s,"shade"):
+                    ramp = np.interp(np.arange(H),[0,500,865,1080,1510,1920],[1,1,.60,.6,.95,.9])
+                    s.shade = cv2.merge([np.tile((255*ramp).astype(np.uint8)[:,None],(1,W))]*3)
+                fr = cv2.multiply(fr,s.shade,scale=1/255)
             return kinetic.draw(s, fr, t, lay)
         if lay != "mg" and not q:
             for gi, (t0, t1, g) in enumerate(s.groups):
@@ -760,7 +789,7 @@ def render(cfgp, test=None):
     out = c["out"]; os.makedirs(os.path.dirname(out), exist_ok=True)
     run(["ffmpeg", "-v", "error", "-y", "-i", "v.mp4", "-i", "mix.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
          "-movflags", "+faststart", "-t", f"{c['_dur']:.3f}", out], cwd=d)
-    print("DONE", out)
+    print("DONE", ascii(out))
 
 # ------------------------------------------------------------------ music + sound effects (all made here = no copyright claims)
 def mix(c):

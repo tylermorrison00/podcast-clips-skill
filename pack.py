@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-FILES = ["SKILL.md", "setup.py", "clipkit.py", "kinetic.py", "soundtrack.py", "pack.py"]
+FILES = ["SKILL.md", "setup.py", "clipkit.py", "kinetic.py", "panels.py", "soundtrack.py", "pack.py"]
 FOLDERS = ("styles", "sfx", "examples", "music")
 
 
