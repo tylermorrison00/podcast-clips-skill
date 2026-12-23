@@ -108,7 +108,7 @@ Use this procedure with Antigravity, Claude, Codex or another agent. Extract the
 
 ### Global music rule for all agents and styles
 
-- Include a soft instrumental bed on new edits unless the user asks for no music, supplies their own soundtrack or requests that the existing audio stay unchanged. This global audio default takes precedence over silent example settings. Keep dialogue clear and avoid loud beats, vocals and abrupt drops.
+- Include a soft instrumental bed on new edits automatically (do not ask the user about music) unless the user asks for no music, supplies their own soundtrack or requests that the existing audio stay unchanged. This global audio default takes precedence over silent example settings. Keep dialogue clear and avoid loud beats, vocals and abrupt drops.
 - Use the [included music pack](music/README.md). Give each clip a unique name and set `"music": {"track": "auto", "volume": 0.20}`. Replace any example's silent music object when starting a new edit. The engine rotates four original 85–88 second tracks across new clip names and remembers each selection locally for revisions. Copy the printed track ID into the config for portable edits.
 - For a specific mood choose `after-hours`, `paper-lantern`, `still-water` or `soft-focus`. Avoid repeating the preceding clip's track when choosing manually. The mixer trims the bed to the approved cut, fades both ends and ducks the music automatically. Never shorten speech to fit a track.
 - Check the opening, pauses, dense dialogue and the final words at phone volume. Adjust music.volume if needed. Use `"music": {"enabled": false}` for requested SFX-only edits. Existing explicit zero gain is honored. Keep older manually scored sections when preserving an approved edit.
