@@ -1,0 +1,60 @@
+{
+  "name": "clean_podcast_example",
+  "style": "clean-podcast",
+  "caption_style": "er_clean",
+  "words_per_caption": 3,
+  "video": "SOURCE_VIDEO.mp4",
+  "base": 440,
+  "out": "output/Admitted Still Stuck In ER.mp4",
+  "images": "images",
+  "segments": [
+    [48.8, 57.5],
+    [12.1, 14.3],
+    [18.6, 21.1],
+    [21.3, 41.9],
+    [42.5, 48.6],
+    [60.8, 65.8],
+    [66.0, 86.1]
+  ],
+  "shots": [
+    {"t": 0, "kind": "solo", "x": 750},
+    {"t": 16.92, "kind": "solo", "x": 3120},
+    {"t": 18.43, "kind": "solo", "x": 750},
+    {"t": 20.93, "kind": "solo", "x": 3120},
+    {"t": 22.43, "kind": "solo", "x": 750},
+    {"t": 41.95, "kind": "solo", "x": 3120},
+    {"t": 43.45, "kind": "solo", "x": 3120},
+    {"t": 63.94, "kind": "split"},
+    {"t": 75.45, "kind": "solo", "x": 3120}
+  ],
+  "words": {
+    "fix": {
+      "florinerses": "floor nurses",
+      "admin": "admit",
+      "admin,": "admit,",
+      "MedTelly": "Med-Tele"
+    }
+  },
+  "keywords": ["admitted", "ER", "days", "misconception", "physical", "bed", "ICU", "holds"],
+  "hook_end": 4.2,
+  "hits": [],
+  "broll": [
+    {"t0": 4.5, "t1": 8.5, "img": "er_hallway_stretchers.jpg", "mode": "full", "enter": "cut", "zoom": [1.0, 1.08]},
+    {"t0": 17.5, "t1": 22.0, "img": "doctor_clipboard_orders.jpg", "mode": "card", "enter": "cut", "focus": [0.5, 0.5], "zoom": [1.0, 1.1]},
+    {"t0": 35.0, "t1": 39.8, "img": "winter_hospital_exterior.jpg", "mode": "card", "enter": "cut", "focus": [0.5, 0.5], "zoom": [1.0, 1.1]},
+    {"t0": 45.5, "t1": 50.0, "img": "icu_bed_empty.jpg", "mode": "full", "enter": "cut", "zoom": [1.0, 1.08]},
+    {"t0": 51.0, "t1": 55.5, "img": "er_bay_bed_monitor.jpg", "mode": "card", "enter": "cut", "focus": [0.5, 0.5], "zoom": [1.0, 1.1]},
+    {"t0": 55.8, "t1": 59.5, "img": "er_nurse_busy_night.jpg", "mode": "full", "enter": "cut", "zoom": [1.0, 1.08]}
+  ],
+  "mg": [],
+  "overlays": [
+    {"t0": 0, "t1": 4.2, "type": "label", "text": "GETTING 'ADMITTED' DOES NOT\nMEAN YOU'RE LEAVING THE ER", "size": 58, "bg": "red", "y": 1520},
+    {"t0": 58.5, "t1": 63.0, "type": "label", "text": "HAVE YOU EVER BEEN STUCK\nWAITING FOR AN UPSTAIRS BED?", "size": 54, "fg": "black", "bg": "yellow", "y": 1520}
+  ],
+  "music": {"sections": [], "volume": 0},
+  "sfx": {
+    "heartbeat": [[4.5, 10.0]],
+    "hits": [16.5, 34.0, 51.0],
+    "descend": 45.0
+  }
+}
